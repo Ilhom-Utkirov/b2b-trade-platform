@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <title>KARVON — B2B Export Marketplace</title>
+  <meta name="description" content="B2B platform connecting local exporters with international buyers." />
+
+  <!-- Favicon (inline, no extra file needed) -->
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='80' font-size='80'%3E%F0%9F%A7%AD%3C/text%3E%3C/svg%3E" />
+
+  <!-- Fonts: Fraunces (headlines) + Archivo (UI). Falls back to system fonts offline. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Archivo:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- ================= HEADER ================= -->
+  <header class="topbar">
+    <div class="container topbar-inner">
+
+      <a class="brand" href="#/home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="30" height="30">
+            <rect x="3" y="3" width="26" height="26" rx="6" fill="var(--saffron)"/>
+            <path d="M16 8 L24 16 L16 24 L8 16 Z" fill="none" stroke="#fff" stroke-width="2.2"/>
+            <circle cx="16" cy="16" r="2.4" fill="#fff"/>
+          </svg>
+        </span>
+        <span class="brand-text">
+          KARVON
+          <small data-i18n="brandTagline">B2B Export Marketplace</small>
+        </span>
+      </a>
+
+      <nav class="main-nav" id="mainNav">
+        <a href="#/home" data-route="home" data-i18n="navHome">Home</a>
+        <a href="#/companies" data-route="companies" data-i18n="navCompanies">Companies</a>
+        <a href="#/products" data-route="products" data-i18n="navProducts">Products</a>
+        <a href="#/dashboard" data-route="dashboard" data-i18n="navDashboard" id="navDashboard">Vendor Dashboard</a>
+        <a href="#/admin" data-route="admin" data-i18n="navAdmin" id="navAdmin" class="hidden">Admin</a>
+      </nav>
+
+      <div class="topbar-controls">
+        <!-- Language switcher -->
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button type="button" data-lang="en" id="langEn">EN</button>
+          <button type="button" data-lang="uz" id="langUz">UZ</button>
+        </div>
+
+        <!-- Role switcher: simulates login. TODO: Replace with real auth (login form + JWT from Java backend) -->
+        <label class="role-switch">
+          <span data-i18n="viewAs">View as</span>
+          <select id="roleSelect">
+            <option value="guest" data-i18n="roleGuest">Guest</option>
+            <option value="buyer" data-i18n="roleBuyer">Buyer</option>
+            <option value="vendor" data-i18n="roleVendor">Vendor</option>
+            <option value="admin" data-i18n="roleAdmin">Admin</option>
+          </select>
+        </label>
+      </div>
+
+      <button class="nav-toggle" id="navToggle" aria-label="Menu">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- ================= VIEW: HOME ================= -->
+    <section class="view" data-view="home">
+
+      <!-- Hero -->
+      <div class="hero">
+        <div class="container hero-inner">
+          <div class="hero-copy">
+            <p class="hero-kicker" data-i18n="heroKicker">Uzbekistan · Central Asia · Worldwide</p>
+            <h1 data-i18n="heroTitle">Where local exporters meet global buyers</h1>
+            <p class="hero-sub" data-i18n="heroSub">
+              Verified manufacturers, wholesale MOQ pricing and direct inquiries —
+              one trade route from factory to your market.
+            </p>
+
+            <!-- Global search -->
+            <form class="search-box" id="searchForm">
+              <input type="text" id="searchInput" data-i18n-placeholder="searchPlaceholder"
+                     placeholder="Search products or companies..." autocomplete="off" />
+              <button type="submit" class="btn btn-primary" data-i18n="searchBtn">Search</button>
+            </form>
+
+            <div class="hero-stats" id="heroStats">
+              <!-- filled by JS from mock data -->
+            </div>
+          </div>
+
+          <div class="hero-panel">
+            <div class="hero-panel-card">
+              <h3 data-i18n="forBuyers">For Buyers</h3>
+              <p data-i18n="forBuyersText">Compare suppliers, check MOQ price tiers and send inquiries directly.</p>
+              <a href="#/companies" class="btn btn-ghost btn-sm" data-i18n="browseSuppliers">Browse suppliers</a>
+            </div>
+            <div class="hero-panel-card">
+              <h3 data-i18n="forExporters">For Exporters</h3>
+              <p data-i18n="forExportersText">Create a company mini-site and publish your product catalog.</p>
+              <a href="#/dashboard" class="btn btn-ghost btn-sm" data-i18n="openDashboard">Open dashboard</a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Categories -->
+      <div class="section">
+        <div class="container">
+          <div class="section-heading">
+            <h2 data-i18n="categoriesTitle">Browse by category</h2>
+            <p data-i18n="categoriesSub">Main export categories on the platform.</p>
+          </div>
+          <div class="category-grid" id="categoryGrid"></div>
+        </div>
+      </div>
+
+      <!-- Top companies -->
+      <div class="section section-tinted">
+        <div class="container">
+          <div class="section-heading row-heading">
+            <div>
+              <h2 data-i18n="topCompaniesTitle">Top companies</h2>
+              <p data-i18n="topCompaniesSub">Highest-rated exporters this month.</p>
+            </div>
+            <a href="#/companies" class="btn btn-ghost btn-sm" data-i18n="viewAll">View all</a>
+          </div>
+          <div class="card-grid" id="topCompanies"></div>
+        </div>
+      </div>
+
+      <!-- Popular products -->
+      <div class="section">
+        <div class="container">
+          <div class="section-heading row-heading">
+            <div>
+              <h2 data-i18n="popularProductsTitle">Popular products</h2>
+              <p data-i18n="popularProductsSub">Wholesale products with MOQ and B2B price tiers.</p>
+            </div>
+            <a href="#/products" class="btn btn-ghost btn-sm" data-i18n="viewAll">View all</a>
+          </div>
+          <div class="card-grid" id="popularProducts"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= VIEW: COMPANY DIRECTORY ================= -->
+    <section class="view hidden" data-view="companies">
+      <div class="page-head">
+        <div class="container">
+          <h1 data-i18n="directoryTitle">Company directory</h1>
+          <p data-i18n="directorySub">Find registered exporters and manufacturers.</p>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="container">
+          <div class="filters">
+            <label>
+              <span data-i18n="filterRegion">Region</span>
+              <select id="regionFilter"></select>
+            </label>
+            <label>
+              <span data-i18n="filterCategory">Category</span>
+              <select id="companyCategoryFilter"></select>
+            </label>
+            <label>
+              <span data-i18n="filterRating">Rating</span>
+              <select id="ratingFilter">
+                <option value="" data-i18n="allRatings">All ratings</option>
+                <option value="5">★★★★★</option>
+                <option value="4">★★★★ +</option>
+                <option value="3">★★★ +</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="card-grid" id="companyGrid"></div>
+          <p class="empty-note hidden" id="companyEmpty" data-i18n="noResults">No results found. Try different filters.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= VIEW: ALL PRODUCTS ================= -->
+    <section class="view hidden" data-view="products">
+      <div class="page-head">
+        <div class="container">
+          <h1 data-i18n="productsTitle">Products</h1>
+          <p data-i18n="productsSub">Wholesale catalog from all exporters.</p>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="container">
+          <div class="filters">
+            <label>
+              <span data-i18n="filterCategory">Category</span>
+              <select id="productCategoryFilter"></select>
+            </label>
+          </div>
+          <div class="card-grid" id="productGrid"></div>
+          <p class="empty-note hidden" id="productEmpty" data-i18n="noResults">No results found. Try different filters.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= VIEW: COMPANY MINI-SITE (rendered by JS) ================= -->
+    <section class="view hidden" data-view="company">
+      <div class="container section">
+        <a href="#/companies" class="btn btn-ghost btn-sm" data-i18n="backToDirectory">← Back to directory</a>
+        <div id="companyProfile"></div>
+      </div>
+    </section>
+
+    <!-- ================= VIEW: PRODUCT DETAIL (rendered by JS) ================= -->
+    <section class="view hidden" data-view="product">
+      <div class="container section">
+        <button class="btn btn-ghost btn-sm" onclick="history.back()" data-i18n="back">← Back</button>
+        <div id="productDetail"></div>
+      </div>
+    </section>
+
+    <!-- ================= VIEW: SEARCH RESULTS (rendered by JS) ================= -->
+    <section class="view hidden" data-view="search">
+      <div class="page-head">
+        <div class="container">
+          <h1><span data-i18n="searchResultsFor">Search results for</span> “<span id="searchQueryLabel"></span>”</h1>
+        </div>
+      </div>
+      <div class="section">
+        <div class="container" id="searchResults"></div>
+      </div>
+    </section>
+
+    <!-- ================= VIEW: VENDOR DASHBOARD ================= -->
+    <section class="view hidden" data-view="dashboard">
+      <div class="page-head">
+        <div class="container">
+          <h1 data-i18n="dashboardTitle">Vendor dashboard</h1>
+          <p data-i18n="dashboardSub">Manage your company profile and product catalog.</p>
+        </div>
+      </div>
+
+      <!-- Shown when current role is not "vendor" -->
+      <div class="container section hidden" id="dashboardLocked">
+        <div class="locked-panel">
+          <h3 data-i18n="vendorOnlyTitle">This area is for exporters</h3>
+          <p data-i18n="vendorOnlyText">Switch your role to “Vendor” to manage a company profile and products.</p>
+          <button class="btn btn-primary" onclick="switchRole('vendor')" data-i18n="switchToVendor">Switch to Vendor</button>
+        </div>
+      </div>
+
+      <div class="container section" id="dashboardContent">
+        <div class="dashboard-grid">
+
+          <!-- Company profile form -->
+          <div class="panel">
+            <h3 data-i18n="companyProfileTitle">Company profile</h3>
+            <form id="companyForm">
+              <label><span data-i18n="fCompanyName">Company name</span>
+                <input type="text" id="cName" required />
+              </label>
+              <label><span data-i18n="fDescription">Description (English)</span>
+                <textarea id="cDescEn" rows="3" required></textarea>
+              </label>
+              <label><span data-i18n="fDescriptionUz">Description (Uzbek)</span>
+                <textarea id="cDescUz" rows="3"></textarea>
+              </label>
+              <div class="form-row">
+                <label><span data-i18n="fRegion">Region</span>
+                  <input type="text" id="cRegion" required />
+                </label>
+                <label><span data-i18n="fPhone">Phone</span>
+                  <input type="tel" id="cPhone" placeholder="+998 ..." />
+                </label>
+              </div>
+              <div class="form-row">
+                <label><span data-i18n="fEmail">Email</span>
+                  <input type="email" id="cEmail" />
+                </label>
+                <label><span data-i18n="fWebsite">Website</span>
+                  <input type="text" id="cWebsite" placeholder="https://" />
+                </label>
+              </div>
+              <label><span data-i18n="fAddress">Address</span>
+                <input type="text" id="cAddress" />
+              </label>
+              <button type="submit" class="btn btn-primary" data-i18n="saveCompany">Save company</button>
+            </form>
+          </div>
+
+          <!-- Product form (add / edit) -->
+          <div class="panel">
+            <h3 id="productFormTitle" data-i18n="addProductTitle">Add product</h3>
+            <form id="productForm">
+              <input type="hidden" id="pEditId" value="" />
+              <label><span data-i18n="fProductTitleEn">Product title (English)</span>
+                <input type="text" id="pTitleEn" required />
+              </label>
+              <label><span data-i18n="fProductTitleUz">Product title (Uzbek)</span>
+                <input type="text" id="pTitleUz" />
+              </label>
+              <label><span data-i18n="fCategory">Category</span>
+                <select id="pCategory" required></select>
+              </label>
+              <label><span data-i18n="fDescription">Description (English)</span>
+                <textarea id="pDescEn" rows="3" required></textarea>
+              </label>
+              <label><span data-i18n="fDescriptionUz">Description (Uzbek)</span>
+                <textarea id="pDescUz" rows="3"></textarea>
+              </label>
+              <div class="form-row">
+                <label><span data-i18n="fMoq">MOQ (min. order)</span>
+                  <input type="number" id="pMoq" min="1" required />
+                </label>
+                <label><span data-i18n="fUnit">Unit</span>
+                  <input type="text" id="pUnit" placeholder="pcs / kg / m²" required />
+                </label>
+              </div>
+
+              <fieldset class="tiers-fieldset">
+                <legend data-i18n="fPriceTiers">B2B price tiers (USD per unit)</legend>
+                <div class="form-row tier-row">
+                  <input type="number" id="tier1Qty" data-i18n-placeholder="phMinQty" placeholder="Min qty" min="1" required />
+                  <input type="number" id="tier1Price" data-i18n-placeholder="phPrice" placeholder="Price $" step="0.01" min="0" required />
+                </div>
+                <div class="form-row tier-row">
+                  <input type="number" id="tier2Qty" data-i18n-placeholder="phMinQty" placeholder="Min qty" min="1" />
+                  <input type="number" id="tier2Price" data-i18n-placeholder="phPrice" placeholder="Price $" step="0.01" min="0" />
+                </div>
+                <div class="form-row tier-row">
+                  <input type="number" id="tier3Qty" data-i18n-placeholder="phMinQty" placeholder="Min qty" min="1" />
+                  <input type="number" id="tier3Price" data-i18n-placeholder="phPrice" placeholder="Price $" step="0.01" min="0" />
+                </div>
+              </fieldset>
+
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary" id="productSubmitBtn" data-i18n="addProductBtn">Add product</button>
+                <button type="button" class="btn btn-ghost hidden" id="productCancelBtn" onclick="cancelProductEdit()" data-i18n="cancel">Cancel</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <!-- Product list table -->
+        <div class="panel panel-wide">
+          <h3 data-i18n="myProductsTitle">My products</h3>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th data-i18n="thProduct">Product</th>
+                  <th data-i18n="thCategory">Category</th>
+                  <th data-i18n="thMoq">MOQ</th>
+                  <th data-i18n="thStatus">Status</th>
+                  <th data-i18n="thActions">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="vendorProductRows"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Inquiries received for this vendor's products -->
+        <div class="panel panel-wide">
+          <h3 data-i18n="inquiriesTitle">Received inquiries</h3>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th data-i18n="thDate">Date</th>
+                  <th data-i18n="thBuyer">Buyer</th>
+                  <th data-i18n="thProduct">Product</th>
+                  <th data-i18n="thQty">Qty</th>
+                  <th data-i18n="thMessage">Message</th>
+                </tr>
+              </thead>
+              <tbody id="vendorInquiryRows"></tbody>
+            </table>
+          </div>
+          <p class="empty-note hidden" id="inquiryEmpty" data-i18n="noInquiries">No inquiries yet.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= VIEW: ADMIN (placeholder) ================= -->
+    <section class="view hidden" data-view="admin">
+      <div class="page-head">
+        <div class="container">
+          <h1 data-i18n="adminTitle">Admin panel</h1>
+          <p data-i18n="adminSub">Placeholder — moderation tools arrive with the backend.</p>
+        </div>
+      </div>
+      <div class="container section">
+        <div class="admin-stats" id="adminStats"></div>
+        <div class="locked-panel">
+          <h3 data-i18n="adminComingTitle">Coming soon</h3>
+          <p data-i18n="adminComingText">Company moderation, product approval and user management will be powered by the Java backend.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ================= INQUIRY MODAL ================= -->
+  <div class="modal-overlay hidden" id="inquiryModal">
+    <div class="modal" role="dialog" aria-modal="true">
+      <button class="modal-close" onclick="closeInquiryModal()" aria-label="Close">×</button>
+      <h2 data-i18n="inquiryTitle">Send inquiry</h2>
+      <p class="modal-product" id="inquiryProductLabel"></p>
+
+      <form id="inquiryForm">
+        <input type="hidden" id="inquiryProductId" />
+        <label><span data-i18n="fBuyerName">Your name</span>
+          <input type="text" id="buyerName" required />
+        </label>
+        <label><span data-i18n="fEmail">Email</span>
+          <input type="email" id="buyerEmail" required />
+        </label>
+        <label><span data-i18n="fQuantity">Quantity</span>
+          <input type="number" id="buyerQuantity" min="1" required />
+        </label>
+        <label><span data-i18n="fMessage">Message</span>
+          <textarea id="buyerMessage" rows="4" required></textarea>
+        </label>
+        <button type="submit" class="btn btn-primary btn-block" data-i18n="submitInquiry">Submit inquiry</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast notifications -->
+  <div class="toast" id="toast"></div>
+
+  <!-- ================= FOOTER ================= -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <p class="footer-brand">KARVON</p>
+        <p data-i18n="footerText">Frontend MVP — mock data only. Connect the Java backend to go live.</p>
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="resetDemoData()" data-i18n="resetDemo">Reset demo data</button>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>

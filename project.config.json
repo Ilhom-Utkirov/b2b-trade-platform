@@ -1,0 +1,84 @@
+{
+  "project": {
+    "name": "b2b-trade-platform",
+    "codename": "KARVON",
+    "version": "0.1.0",
+    "type": "frontend-mvp",
+    "description": "B2B export marketplace connecting local exporters with international wholesale buyers.",
+    "repository": "https://github.com/Ilhom-Utkirov/b2b-trade-platform",
+    "created": "2026-06-11"
+  },
+
+  "techStack": {
+    "frontend": ["HTML5", "CSS3", "Vanilla JavaScript (ES2021+)"],
+    "forbidden": ["React", "Vue", "Angular", "Tailwind", "Bootstrap", "TypeScript", "build tools"],
+    "backend": "Java (planned, separate project)",
+    "runtime": "Any modern browser — open index.html directly, no server required",
+    "fonts": "Google Fonts (Fraunces + Archivo) with system fallbacks for offline use"
+  },
+
+  "i18n": {
+    "defaultLanguage": "en",
+    "supportedLanguages": ["en", "uz"],
+    "uiMechanism": "I18N dictionary in script.js + data-i18n attributes in index.html",
+    "dataMechanism": "localized columns with _en/_uz suffixes (title_en, title_uz, ...)"
+  },
+
+  "roles": {
+    "guest": "Browse products and companies",
+    "buyer": "Browse + send inquiries to sellers",
+    "vendor": "Manage company profile and product catalog (dashboard)",
+    "admin": "Placeholder — moderation tools arrive with the backend"
+  },
+
+  "pages": [
+    { "route": "#/home", "name": "Home", "sections": ["hero", "search", "categories", "top companies", "popular products"] },
+    { "route": "#/companies", "name": "Company directory", "filters": ["region", "category", "rating"] },
+    { "route": "#/products", "name": "Product catalog", "filters": ["category"] },
+    { "route": "#/company/{id}", "name": "Company mini-site" },
+    { "route": "#/product/{id}", "name": "Product detail" },
+    { "route": "#/search/{query}", "name": "Search results" },
+    { "route": "#/dashboard", "name": "Vendor dashboard", "requiresRole": "vendor" },
+    { "route": "#/admin", "name": "Admin panel (placeholder)", "requiresRole": "admin" }
+  ],
+
+  "entities": {
+    "users": ["id", "email", "password", "role"],
+    "companies": ["id", "user_id", "company_name", "logo", "banner", "description_en", "description_uz", "address", "phone", "email", "website", "status", "region", "category_id", "rating"],
+    "products": ["id", "company_id", "title_en", "title_uz", "description_en", "description_uz", "category_id", "moq", "unit_en", "unit_uz", "status"],
+    "product_images": ["id", "product_id", "image_path"],
+    "price_tiers": ["id", "product_id", "min_qty", "price"],
+    "inquiries": ["id", "buyer_name", "buyer_email", "product_id", "company_id", "quantity", "message", "created_at"],
+    "categories": ["id", "name_en", "name_uz", "icon"]
+  },
+
+  "plannedApi": {
+    "baseUrl": "/api",
+    "note": "Each endpoint maps to one method of the `api` object in script.js (section 5).",
+    "endpoints": [
+      { "method": "GET",    "path": "/api/categories" },
+      { "method": "GET",    "path": "/api/companies", "query": ["region", "categoryId", "minRating"] },
+      { "method": "GET",    "path": "/api/companies/{id}" },
+      { "method": "PUT",    "path": "/api/companies/{id}" },
+      { "method": "GET",    "path": "/api/companies/{id}/inquiries" },
+      { "method": "GET",    "path": "/api/products", "query": ["categoryId", "companyId"] },
+      { "method": "GET",    "path": "/api/products/{id}" },
+      { "method": "POST",   "path": "/api/products" },
+      { "method": "PUT",    "path": "/api/products/{id}" },
+      { "method": "DELETE", "path": "/api/products/{id}" },
+      { "method": "GET",    "path": "/api/products/{id}/images" },
+      { "method": "GET",    "path": "/api/products/{id}/price-tiers" },
+      { "method": "POST",   "path": "/api/inquiries" },
+      { "method": "GET",    "path": "/api/search", "query": ["q"] }
+    ]
+  },
+
+  "mockStorage": {
+    "localStorageKeys": {
+      "karvon_db_v1": "Whole mock database (companies, products, images, tiers, inquiries)",
+      "karvon_lang": "Selected language (en/uz)",
+      "karvon_role": "Selected role (guest/buyer/vendor/admin)"
+    },
+    "note": "Replaced entirely by the backend database once connected."
+  }
+}
