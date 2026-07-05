@@ -9,3 +9,12 @@ Thumbs.db
 # Logs and temp files
 *.log
 *.tmp
+
+# Backend (Python)
+backend/venv/
+backend/__pycache__/
+backend/*.db
+backend/.env
+
+# Claude Code local settings
+.claude/settings.local.json

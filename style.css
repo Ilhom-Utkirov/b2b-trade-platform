@@ -1,5 +1,5 @@
 /* =====================================================
-   KARVON — B2B Export Marketplace (frontend MVP)
+   B2E — B2B Export Marketplace (frontend MVP)
    Plain CSS, no frameworks. Edit the variables below to
    re-theme the whole site.
    ===================================================== */
@@ -1052,7 +1052,6 @@ img { max-width: 100%; display: block; }
   .main-nav.open { display: flex; }
 
   .topbar-controls { margin-left: auto; }
-  .role-switch span { display: none; }
 
   .hero { padding: 56px 0 48px; }
   .hero-stats { gap: 24px; flex-wrap: wrap; }
@@ -1071,4 +1070,243 @@ img { max-width: 100%; display: block; }
   .tier-row { grid-template-columns: 1fr 1fr; }
 
   .footer-inner { flex-direction: column; text-align: center; }
+
+  .ai-panel { right: 12px; bottom: 12px; left: 12px; width: auto; }
 }
+
+/* =====================================================
+   Auth controls (guest/buyer toggle + vendor/admin sign-in)
+   ===================================================== */
+
+.auth-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.guest-toggle {
+  display: flex;
+  border: 1.5px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.guest-toggle button {
+  border: none;
+  background: transparent;
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 0.8rem;
+  padding: 7px 11px;
+  cursor: pointer;
+  color: var(--ink-soft);
+}
+
+.guest-toggle button.active { background: var(--ink); color: #fff; }
+
+.auth-chip {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.form-error {
+  color: var(--danger);
+  font-size: 0.85rem;
+  margin: -6px 0 14px;
+}
+
+.credentials-box {
+  margin-top: 18px;
+  padding: 16px 18px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-size: 0.92rem;
+}
+
+.credentials-box p { margin: 0 0 8px; }
+.credentials-box code {
+  background: var(--saffron-soft);
+  color: var(--saffron-deep);
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-weight: 700;
+}
+
+/* =====================================================
+   Profile constructor tabs + repeaters
+   ===================================================== */
+
+.panel-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.panel-header-row h3 { margin: 0; }
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-bottom: 1.5px solid var(--line);
+  margin-bottom: 20px;
+}
+
+.tab-btn {
+  border: none;
+  background: transparent;
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 0.85rem;
+  padding: 9px 14px;
+  cursor: pointer;
+  color: var(--ink-soft);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1.5px;
+}
+
+.tab-btn:hover { color: var(--ink); }
+.tab-btn.active { color: var(--saffron-deep); border-bottom-color: var(--saffron); }
+
+.tab-pane { border: none; padding: 0; margin: 0; min-width: 0; }
+
+.field-hint {
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+  margin: -6px 0 16px;
+}
+
+.repeater { margin-bottom: 18px; }
+.repeater h4 { font-size: 0.95rem; margin-bottom: 10px; }
+
+.repeater-row {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr auto;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.repeater-row input { margin: 0; }
+
+/* =====================================================
+   Public profile additions: overview strip + trust badge
+   ===================================================== */
+
+.overview-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 16px;
+  padding: 18px 30px 26px;
+  border-top: 1px solid var(--line);
+  margin-top: 6px;
+}
+
+.overview-item { display: flex; flex-direction: column; gap: 4px; }
+.overview-item span { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-soft); }
+.overview-item strong { font-family: var(--font-display); font-size: 1.05rem; color: var(--ink); }
+
+.about-text {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px 18px;
+  font-size: 0.92rem;
+  color: var(--ink-soft);
+}
+
+.trust-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: var(--teal-soft);
+  color: var(--teal);
+  padding: 4px 10px;
+  border-radius: 99px;
+  vertical-align: middle;
+}
+
+/* =====================================================
+   AI assistant widget
+   ===================================================== */
+
+.ai-panel {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  width: min(380px, calc(100vw - 48px));
+  max-height: 80vh;
+  overflow-y: auto;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lift);
+  z-index: 90;
+  padding: 26px;
+  animation: modal-in 0.22s ease;
+}
+
+.ai-panel-inner { position: relative; }
+.ai-panel h3 { font-size: 1.1rem; margin-bottom: 8px; }
+.ai-panel textarea {
+  width: 100%;
+  font-family: var(--font-body);
+  font-size: 0.92rem;
+  padding: 10px 12px;
+  border: 1.5px solid var(--line);
+  border-radius: 8px;
+  margin-bottom: 12px;
+  resize: vertical;
+}
+
+.ai-result { margin-top: 18px; }
+.ai-result h4 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-soft); margin-bottom: 8px; }
+.ai-about-preview {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  font-size: 0.88rem;
+}
+
+.ai-product-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.85rem;
+  margin-bottom: 10px;
+}
+
+.ai-product-row input { margin-top: 3px; }
+
+/* =====================================================
+   Embeddable widget route (#/widget/{id})
+   ===================================================== */
+
+body.widget-mode { background: transparent; }
+body.widget-mode .topbar,
+body.widget-mode .site-footer { display: none; }
+
+.widget-card {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 16px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  max-width: 360px;
+  margin: 12px;
+}
+
+.widget-logo { width: 56px; height: 56px; border-radius: 12px; flex-shrink: 0; }
+.widget-body h4 { margin: 0 0 4px; font-size: 1rem; }

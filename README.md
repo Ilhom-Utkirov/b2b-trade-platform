@@ -1,13 +1,14 @@
-# KARVON — B2B Global Trade Platform (Frontend MVP)
+# B2E — B2B Export Marketplace
 
-A frontend-only MVP for a B2B export marketplace that connects local exporting companies
-(Uzbekistan / Central Asia) with international wholesale buyers — similar in spirit to Alibaba.
-
-**No frameworks, no build tools.** Pure HTML + CSS + vanilla JavaScript.
-Open `index.html` in any browser and it runs.
+An Alibaba-style B2B marketplace connecting Uzbek exporters with wholesale
+buyers in Europe. Each exporter gets a rich public profile (about, products,
+revenue band, full contacts) built either through a manual constructor or
+with an AI assistant (Gemini) that turns a 2-3 sentence pitch into a draft
+the exporter reviews and edits.
 
 > Machine-readable project specifications live in [`project.config.json`](project.config.json).
 > Git/GitHub workflow instructions live in [`GITHUB_GUIDE.md`](GITHUB_GUIDE.md).
+> Backend setup live in [`backend/README.md`](backend/README.md).
 
 ---
 
@@ -16,18 +17,33 @@ Open `index.html` in any browser and it runs.
 ```bash
 git clone https://github.com/Ilhom-Utkirov/b2b-trade-platform.git
 cd b2b-trade-platform
-open index.html        # macOS — or just double-click the file
+
+# 1. Backend (FastAPI) — see backend/README.md for details
+cd backend
+python -m venv venv && ./venv/Scripts/activate
+pip install -r requirements.txt
+cp .env.example .env
+python -m uvicorn main:app --reload --port 8000
+
+# 2. Frontend — any static file server, from the repo root
+cd ..
+python -m http.server 5500
+# open http://localhost:5500
 ```
 
-No server, no `npm install`, no compilation. Everything works offline.
+`config.js` points the frontend at `http://localhost:8000` by default —
+change `API_BASE_URL` there for a deployed backend.
 
 ## Project structure
 
 ```
 b2b-trade-platform/
 ├── index.html            # All pages/sections (single-page app)
-├── style.css             # All styles (CSS variables at the top for theming)
-├── script.js             # Translations, mock database, API layer, views, router
+├── style.css              # All styles (CSS variables at the top for theming)
+├── script.js               # Translations, API layer, views, router
+├── config.js                # API_BASE_URL (dev vs. deployed backend)
+├── backend/                  # FastAPI service: auth, data, Gemini integration
+│   └── README.md              # Backend setup, env vars, deployment
 ├── project.config.json   # Project specifications (entities, endpoints, roles…)
 ├── GITHUB_GUIDE.md       # Easy git/GitHub instructions
 └── README.md
@@ -39,13 +55,14 @@ b2b-trade-platform/
 |---|---|
 | Home | Hero, global search, categories, top companies, popular products |
 | Company directory | Filters by region, category, rating |
-| Company mini-site | Banner, logo, description, contacts, certificate/gallery placeholders, company products |
+| Company mini-site | Banner, logo, about/description, trust overview (revenue band, founded year, employees, export countries), contacts, certificates/gallery, verified-exporter badge |
 | Product detail | Image gallery, MOQ, B2B price-tier table, seller link, inquiry form |
-| Vendor dashboard | Company profile form, add/edit/delete products with price tiers, received inquiries |
-| Admin | Placeholder page with live counters (full tools come with the backend) |
+| Vendor dashboard | Tabbed profile constructor (Basics/About/Trust/Contacts/Certificates), AI assistant for drafting the About text and product ideas, product catalog CRUD, received inquiries, embeddable widget code |
+| Admin | Opens exporter accounts (creates the vendor login), live marketplace stats |
+| Auth | Real login (JWT) for vendor/admin; guest/buyer stay account-free |
+| Embeddable widget | `#/widget/{companyId}` — a stripped, iframe-friendly trust badge card |
 | Languages | English / Uzbek switcher; all UI text and product data are bilingual |
-| Roles | Guest / Buyer / Vendor / Admin simulator (top-right) — gates the dashboard, admin link and inquiries |
-| Persistence | localStorage (mock) — vendor edits and inquiries survive page reloads |
+| Persistence | Backend database (see `backend/`) — no more mock localStorage DB |
 
 Navigation is hash-based (`#/product/4`, `#/company/2`), so the browser back button
 and bookmarks work. The layout is responsive down to phone widths.
@@ -53,64 +70,36 @@ and bookmarks work. The layout is responsive down to phone widths.
 ## User roles
 
 1. **Guest** — browses products and companies.
-2. **Buyer** — everything a guest can do, plus sending inquiries to sellers.
-3. **Vendor / Exporter** — manages a company profile and product catalog in the dashboard.
-4. **Admin** — placeholder for future moderation tools.
+2. **Buyer** — everything a guest can do, plus sending inquiries to sellers (no account needed).
+3. **Vendor / Exporter** — real account (created by an admin), manages a company profile and product catalog in the dashboard.
+4. **Admin** — real account, opens exporter accounts and sees marketplace stats.
 
-Use the **“View as”** selector in the header to switch roles (this simulates login
-until the backend provides real authentication).
+## Data model
 
-## Data model (future database)
+See [`backend/models.py`](backend/models.py) for the source of truth (SQLAlchemy).
+`project.config.json` documents the same entities at a glance.
 
-The mock data in `script.js` (`DB` object) mirrors these tables one-to-one,
-with the same snake_case column names:
+## AI-assisted profile builder
 
-| Table | Columns |
-|---|---|
-| `users` | id, email, password, role |
-| `companies` | id, user_id, company_name, logo, banner, description, address, phone, email, website, status |
-| `products` | id, company_id, title, description, category, moq, status |
-| `product_images` | id, product_id, image_path |
-| `price_tiers` | id, product_id, min_qty, price |
-| `inquiries` | id, buyer_name, buyer_email, product_id, company_id, quantity, message |
-
-Localized text columns use `_en` / `_uz` suffixes (e.g. `title_en`, `title_uz`).
-
-## Connecting the Java backend
-
-Everything the backend engineer needs to touch is in **one place**: the `api` object
-in `script.js` (section 5). Each method:
-
-- maps to exactly one REST endpoint, written in a comment above it, e.g.
-  `// TODO: Replace with backend API call → POST /api/inquiries`
-- currently reads/writes the mock `DB` + localStorage,
-- should be replaced with a `fetch()` call keeping the same inputs/outputs:
-
-```js
-async getCompanies(filters) {
-  const res = await fetch("/api/companies?" + new URLSearchParams(filters));
-  return res.json();
-}
-```
-
-The full planned endpoint list is in [`project.config.json`](project.config.json)
-under `plannedApi`.
-
-Two mock-only mechanisms disappear once the backend exists:
-
-- **localStorage persistence** (section 4 of `script.js`) — the database becomes the source of truth;
-- **generated SVG placeholder images** — `image_path` becomes a real upload URL like `/uploads/products/123.jpg`.
+The vendor dashboard has a "Build my page with AI" panel: the exporter writes
+a short pitch, the backend calls Gemini (key stays server-side, never shipped
+to the browser) and returns a draft About text plus a few suggested products.
+The exporter reviews and edits everything before saving — the AI never
+invents revenue figures, certifications, or pricing. See
+[`backend/ai.py`](backend/ai.py) for the prompt and
+[`backend/README.md`](backend/README.md) for getting a free Gemini key.
 
 ## Notes & known limitations
 
-- Authentication is simulated by the role selector; there is no real login yet.
-- The "logged-in vendor" is hard-coded to company #1 (`state.vendorCompanyId`).
-- Inquiries only get stored locally and shown in the vendor dashboard; no emails are sent.
-- "Reset demo data" (footer) clears localStorage and restores the seed data.
+- No file uploads yet — certificates/gallery items are title + URL pairs; logos/product photos are generated placeholders.
+- Inquiries don't send emails yet; they show up in the vendor dashboard.
+- Companies created by an admin start in `draft` status (not publicly listed) until the vendor saves their profile once.
 
 ## Roadmap
 
-1. ✅ Frontend MVP (this repository)
-2. ⏳ Java backend: REST API + database (entities above)
-3. ⏳ Real authentication (JWT), image uploads, email notifications
-4. ⏳ Admin moderation tools
+1. ✅ Frontend MVP
+2. ✅ FastAPI backend: REST API + database + auth
+3. ✅ AI-assisted profile builder (Gemini)
+4. ⏳ Real file uploads for certificates/gallery/product photos
+5. ⏳ Email notifications for inquiries
+6. ⏳ Admin moderation tools (approve/reject products & companies)

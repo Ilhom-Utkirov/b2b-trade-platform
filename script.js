@@ -1,31 +1,19 @@
 /* =====================================================================
-   KARVON — B2B Export Marketplace (frontend MVP)
+   B2E — B2B Export Marketplace (frontend)
    =====================================================================
    Plain vanilla JavaScript, no frameworks, no build step.
-   Open index.html in a browser and it works.
+   Talks to the FastAPI backend in backend/ via fetch() — see config.js
+   for the API_BASE_URL.
 
    HOW THIS FILE IS ORGANIZED (read top to bottom):
-     1. TRANSLATIONS  — all UI text in English + Uzbek
-     2. MOCK IMAGES   — small SVG images generated in code (no image files)
-     3. MOCK DATABASE — arrays that mirror the future SQL tables
-     4. PERSISTENCE   — localStorage save/load (replaced by backend later)
-     5. API LAYER     — the ONLY place the Java engineer needs to touch
-     6. RENDER HELPERS / VIEWS — turns data into HTML
-     7. ROUTER        — hash-based navigation (#/home, #/product/3, ...)
-     8. EVENTS & INIT — form handlers, language/role switching
-
-   HOW TO CONNECT THE JAVA BACKEND:
-   Every function inside the `api` object below has a comment with the
-   matching REST endpoint. Replace the function body with a fetch() call,
-   for example:
-
-       async getCompanies(filters) {
-         const res = await fetch("/api/companies?" + new URLSearchParams(filters));
-         return res.json();
-       }
-
-   ...and then add `await` where the function is called. Nothing else in
-   this file needs to change structurally.
+     1. TRANSLATIONS    — all UI text in English + Uzbek
+     2. PLACEHOLDER ART — small SVG logos/photos generated in code
+     3. API LAYER       — fetch() wrappers around the backend REST API
+     4. RENDER HELPERS / VIEWS — turns API data into HTML
+     5. AUTH (login / admin exporter creation)
+     6. PROFILE CONSTRUCTOR (tabs, repeaters) + AI assistant widget
+     7. ROUTER          — hash-based navigation (#/home, #/product/3, ...)
+     8. EVENTS & INIT
    ===================================================================== */
 
 
@@ -40,7 +28,7 @@ const I18N = {
     brandTagline: "B2B Export Marketplace",
     navHome: "Home", navCompanies: "Companies", navProducts: "Products",
     navDashboard: "Vendor Dashboard", navAdmin: "Admin",
-    viewAs: "View as", roleGuest: "Guest", roleBuyer: "Buyer", roleVendor: "Vendor", roleAdmin: "Admin",
+    roleGuest: "Guest", roleBuyer: "Buyer", roleVendor: "Vendor", roleAdmin: "Admin",
 
     heroKicker: "Uzbekistan · Central Asia · Worldwide",
     heroTitle: "Where local exporters meet global buyers",
@@ -88,17 +76,26 @@ const I18N = {
     tileCertificate: "Certificate", tileLicense: "License", tileExportDoc: "Export document", tileQuality: "Quality certificate",
     tileFactory: "Factory", tileOffice: "Office", tileProduction: "Production line", tileWarehouse: "Warehouse",
     statusApproved: "Approved", statusPending: "Pending moderation",
+    trustBadgeLabel: "Verified exporter on B2E",
+    trustBadgeTitle: "This exporter has a published, reviewed profile on B2E.",
+    viewFullProfile: "View full profile",
 
     dashboardTitle: "Vendor dashboard",
     dashboardSub: "Manage your company profile and product catalog.",
     vendorOnlyTitle: "This area is for exporters",
-    vendorOnlyText: "Switch your role to “Vendor” to manage a company profile and products.",
-    switchToVendor: "Switch to Vendor",
+    vendorOnlyText: "Sign in with your exporter account to manage your company profile and products.",
     companyProfileTitle: "Company profile",
     fCompanyName: "Company name",
-    fDescription: "Description (English)", fDescriptionUz: "Description (Uzbek)",
+    fDescription: "Short description (English)", fDescriptionUz: "Short description (Uzbek)",
+    fAboutEn: "About us (English)", fAboutUz: "About us (Uzbek)",
+    aboutPlaceholder: "A longer story for buyers: history, capacity, what makes you reliable...",
     fRegion: "Region", fPhone: "Phone", fEmail: "Email", fWebsite: "Website", fAddress: "Address",
+    fRevenueBand: "Annual revenue", fFoundedYear: "Founded year", fEmployeeCount: "Employees",
+    fExportCountries: "Export countries", exportCountriesPlaceholder: "Germany, Poland, ...",
+    revenueHint: "Self-reported by the exporter — shown to buyers as a trust signal.",
     saveCompany: "Save company",
+    tabBasics: "Basics", tabAbout: "About", tabTrust: "Trust & revenue", tabContacts: "Contacts", tabMedia: "Certificates & gallery",
+    addItem: "Add item", repeaterTitlePh: "Title", repeaterUrlPh: "Image / document URL",
     addProductTitle: "Add product", editProductTitle: "Edit product",
     fProductTitleEn: "Product title (English)", fProductTitleUz: "Product title (Uzbek)",
     fCategory: "Category", fMoq: "MOQ (min. order)", fUnit: "Unit",
@@ -116,28 +113,51 @@ const I18N = {
     productUpdated: "Product updated.",
     productDeleted: "Product deleted.",
 
+    embedTitle: "Embed your trust badge",
+    embedHint: "Paste this on your own website to show your B2E trust badge.",
+    copyEmbedBtn: "Copy embed code", copied: "Copied to clipboard.", copyFailed: "Could not copy — copy it manually.",
+
+    aiBuildBtn: "Build my page with AI",
+    aiBuildTitle: "Build my page with AI",
+    aiBuildHint: "Write 2-3 sentences about your business. The AI drafts an “About us” text and a few product ideas — you review and edit everything before saving.",
+    aiPitchPlaceholder: "e.g. We are a family-run raisin and dried fruit exporter in Samarkand, working with 40 farms...",
+    aiGenerateBtn: "Generate draft", aiGenerating: "Generating...",
+    aiFailed: "AI generation failed. Check the backend's GEMINI_API_KEY.",
+    aiAboutDraft: "Drafted “About us”", aiSuggestedProducts: "Suggested products",
+    aiApplyBtn: "Apply to my page", aiApplied: "Draft applied — review and save.",
+
     adminTitle: "Admin panel",
-    adminSub: "Placeholder — moderation tools arrive with the backend.",
-    adminComingTitle: "Coming soon",
-    adminComingText: "Company moderation, product approval and user management will be powered by the Java backend.",
+    adminSub: "Open exporter accounts and monitor marketplace activity.",
+    adminOnlyTitle: "This area is for admins",
+    adminOnlyText: "Sign in with an admin account to manage exporters.",
     statCompanies: "Companies", statPendingProducts: "Pending products", statInquiries: "Inquiries", statUsers: "Users",
+    openExporterTitle: "Open an exporter account",
+    openExporterText: "Create a login for a new exporter. They'll use it to sign in and build their own page.",
+    createExporterBtn: "Create exporter account",
+    exporterCreated: "Exporter account created. Share these credentials with them:",
+    tempPassword: "Temporary password", copyCredentials: "Copy credentials",
+
+    loginTitle: "Vendor / Admin sign in",
+    loginHint: "Exporter accounts are created by the B2E admin team.",
+    fPassword: "Password", signIn: "Sign in", logout: "Log out",
+    loginSuccess: "Signed in.", loginFailed: "Invalid email or password.",
 
     inquiryTitle: "Send inquiry",
     fBuyerName: "Your name", fQuantity: "Quantity", fMessage: "Message",
     submitInquiry: "Submit inquiry",
     inquirySent: "Inquiry submitted successfully! The seller will contact you by email.",
-    guestInquiryHint: "Switch your role to “Buyer” to send inquiries (top right corner).",
+    guestInquiryHint: "Switch to “Buyer” to send inquiries (top right corner).",
 
-    footerText: "Frontend MVP — mock data only. Connect the Java backend to go live.",
-    resetDemo: "Reset demo data",
-    confirmReset: "Reset all demo data? Your local changes will be lost."
+    footerText: "B2B export marketplace for Uzbek exporters selling into Europe.",
+    genericError: "Something went wrong. Please try again.",
+    loadError: "Could not load data from the server."
   },
 
   uz: {
     brandTagline: "B2B eksport platformasi",
     navHome: "Bosh sahifa", navCompanies: "Kompaniyalar", navProducts: "Mahsulotlar",
     navDashboard: "Sotuvchi paneli", navAdmin: "Admin",
-    viewAs: "Rol", roleGuest: "Mehmon", roleBuyer: "Xaridor", roleVendor: "Sotuvchi", roleAdmin: "Admin",
+    roleGuest: "Mehmon", roleBuyer: "Xaridor", roleVendor: "Sotuvchi", roleAdmin: "Admin",
 
     heroKicker: "O‘zbekiston · Markaziy Osiyo · Butun dunyo",
     heroTitle: "Mahalliy eksportchilar va xalqaro xaridorlar uchrashadigan joy",
@@ -185,17 +205,26 @@ const I18N = {
     tileCertificate: "Sertifikat", tileLicense: "Litsenziya", tileExportDoc: "Eksport hujjati", tileQuality: "Sifat sertifikati",
     tileFactory: "Zavod", tileOffice: "Ofis", tileProduction: "Ishlab chiqarish", tileWarehouse: "Ombor",
     statusApproved: "Tasdiqlangan", statusPending: "Moderatsiyada",
+    trustBadgeLabel: "B2E tasdiqlagan eksportchi",
+    trustBadgeTitle: "Ushbu eksportchining B2E’da nashr etilgan profili bor.",
+    viewFullProfile: "To‘liq profilni ko‘rish",
 
     dashboardTitle: "Sotuvchi paneli",
     dashboardSub: "Kompaniya profili va mahsulotlaringizni boshqaring.",
     vendorOnlyTitle: "Bu bo‘lim eksportchilar uchun",
-    vendorOnlyText: "Kompaniya va mahsulotlarni boshqarish uchun rolni “Sotuvchi”ga o‘zgartiring.",
-    switchToVendor: "Sotuvchi roliga o‘tish",
+    vendorOnlyText: "Kompaniya va mahsulotlarni boshqarish uchun eksportchi hisobingiz bilan kiring.",
     companyProfileTitle: "Kompaniya profili",
     fCompanyName: "Kompaniya nomi",
-    fDescription: "Tavsif (inglizcha)", fDescriptionUz: "Tavsif (o‘zbekcha)",
+    fDescription: "Qisqa tavsif (inglizcha)", fDescriptionUz: "Qisqa tavsif (o‘zbekcha)",
+    fAboutEn: "Biz haqimizda (inglizcha)", fAboutUz: "Biz haqimizda (o‘zbekcha)",
+    aboutPlaceholder: "Xaridorlar uchun batafsil hikoya: tarix, quvvat, nima uchun ishonchli...",
     fRegion: "Hudud", fPhone: "Telefon", fEmail: "Email", fWebsite: "Veb-sayt", fAddress: "Manzil",
+    fRevenueBand: "Yillik aylanma", fFoundedYear: "Tashkil topgan yili", fEmployeeCount: "Xodimlar soni",
+    fExportCountries: "Eksport qilinadigan davlatlar", exportCountriesPlaceholder: "Germaniya, Polsha, ...",
+    revenueHint: "Eksportchi tomonidan kiritiladi — xaridorlar uchun ishonch belgisi sifatida ko‘rsatiladi.",
     saveCompany: "Kompaniyani saqlash",
+    tabBasics: "Asosiy", tabAbout: "Biz haqimizda", tabTrust: "Ishonch va aylanma", tabContacts: "Aloqa", tabMedia: "Sertifikat va galereya",
+    addItem: "Qo‘shish", repeaterTitlePh: "Nomi", repeaterUrlPh: "Rasm / hujjat havolasi",
     addProductTitle: "Mahsulot qo‘shish", editProductTitle: "Mahsulotni tahrirlash",
     fProductTitleEn: "Mahsulot nomi (inglizcha)", fProductTitleUz: "Mahsulot nomi (o‘zbekcha)",
     fCategory: "Toifa", fMoq: "MOQ (minimal buyurtma)", fUnit: "O‘lchov birligi",
@@ -213,29 +242,57 @@ const I18N = {
     productUpdated: "Mahsulot yangilandi.",
     productDeleted: "Mahsulot o‘chirildi.",
 
+    embedTitle: "Ishonch belgisini joylashtiring",
+    embedHint: "Buni o‘z veb-saytingizga joylashtirib, B2E ishonch belgingizni ko‘rsating.",
+    copyEmbedBtn: "Kodni nusxalash", copied: "Nusxalandi.", copyFailed: "Nusxalab bo‘lmadi — qo‘lda nusxalang.",
+
+    aiBuildBtn: "AI bilan sahifa yaratish",
+    aiBuildTitle: "AI bilan sahifa yaratish",
+    aiBuildHint: "Biznesingiz haqida 2-3 ta jumla yozing. AI “Biz haqimizda” matnini va bir nechta mahsulot g‘oyalarini taklif qiladi — saqlashdan oldin hammasini ko‘rib chiqing va tahrirlang.",
+    aiPitchPlaceholder: "Masalan: Biz Samarqanddagi oilaviy mayiz va quruq meva eksportchisimiz, 40 ta fermer bilan ishlaymiz...",
+    aiGenerateBtn: "Loyiha yaratish", aiGenerating: "Yaratilmoqda...",
+    aiFailed: "AI yaratishda xatolik. Backend’dagi GEMINI_API_KEY’ni tekshiring.",
+    aiAboutDraft: "“Biz haqimizda” loyihasi", aiSuggestedProducts: "Taklif qilingan mahsulotlar",
+    aiApplyBtn: "Sahifamga qo‘llash", aiApplied: "Loyiha qo‘llandi — ko‘rib chiqing va saqlang.",
+
     adminTitle: "Admin panel",
-    adminSub: "Joy tutuvchi — moderatsiya vositalari backend bilan keladi.",
-    adminComingTitle: "Tez kunda",
-    adminComingText: "Kompaniya moderatsiyasi, mahsulotlarni tasdiqlash va foydalanuvchilarni boshqarish Java backend orqali ishlaydi.",
+    adminSub: "Eksportchi hisoblarini oching va bozor faolligini kuzating.",
+    adminOnlyTitle: "Bu bo‘lim adminlar uchun",
+    adminOnlyText: "Eksportchilarni boshqarish uchun admin hisobi bilan kiring.",
     statCompanies: "Kompaniyalar", statPendingProducts: "Kutilayotgan mahsulotlar", statInquiries: "So‘rovlar", statUsers: "Foydalanuvchilar",
+    openExporterTitle: "Eksportchi hisobini ochish",
+    openExporterText: "Yangi eksportchi uchun login yarating. U tizimga kirib, o‘z sahifasini yaratadi.",
+    createExporterBtn: "Eksportchi hisobini yaratish",
+    exporterCreated: "Eksportchi hisobi yaratildi. Ushbu ma’lumotlarni unga yuboring:",
+    tempPassword: "Vaqtinchalik parol", copyCredentials: "Ma’lumotlarni nusxalash",
+
+    loginTitle: "Sotuvchi / Admin kirishi",
+    loginHint: "Eksportchi hisoblari B2E jamoasi tomonidan yaratiladi.",
+    fPassword: "Parol", signIn: "Kirish", logout: "Chiqish",
+    loginSuccess: "Tizimga kirdingiz.", loginFailed: "Email yoki parol noto‘g‘ri.",
 
     inquiryTitle: "So‘rov yuborish",
     fBuyerName: "Ismingiz", fQuantity: "Miqdor", fMessage: "Xabar",
     submitInquiry: "So‘rovni yuborish",
     inquirySent: "So‘rovingiz muvaffaqiyatli yuborildi! Sotuvchi siz bilan email orqali bog‘lanadi.",
-    guestInquiryHint: "So‘rov yuborish uchun rolni “Xaridor”ga o‘zgartiring (yuqori o‘ng burchak).",
+    guestInquiryHint: "So‘rov yuborish uchun “Xaridor”ga o‘ting (yuqori o‘ng burchak).",
 
-    footerText: "Frontend MVP — faqat namunaviy ma’lumotlar. Java backend ulangach ishga tushadi.",
-    resetDemo: "Demo ma’lumotlarni tiklash",
-    confirmReset: "Barcha demo ma’lumotlar tiklansinmi? Lokal o‘zgarishlaringiz yo‘qoladi."
+    footerText: "Yevropaga eksport qiluvchi o‘zbek eksportchilari uchun B2B platformasi.",
+    genericError: "Xatolik yuz berdi. Qaytadan urinib ko‘ring.",
+    loadError: "Serverdan ma’lumot yuklab bo‘lmadi."
   }
 };
 
-// App-wide state. TODO: Replace role/vendorCompanyId with real login (JWT from Java backend).
+// App-wide state. Real auth: vendor/admin sign in via the backend (JWT).
+// Guest/Buyer stay account-free, as before.
 const state = {
-  lang: localStorage.getItem("karvon_lang") || "en",
-  role: localStorage.getItem("karvon_role") || "guest",
-  vendorCompanyId: 1 // pretend the logged-in vendor owns company #1
+  lang: localStorage.getItem("b2e_lang") || "en",
+  token: localStorage.getItem("b2e_token") || null,
+  role: localStorage.getItem("b2e_role") || "guest",
+  companyId: localStorage.getItem("b2e_company_id")
+    ? Number(localStorage.getItem("b2e_company_id")) : null,
+  userEmail: localStorage.getItem("b2e_user_email") || null,
+  categories: []
 };
 
 // Translate a UI key in the current language.
@@ -251,11 +308,9 @@ function loc(record, field) {
 
 
 /* =====================================================================
-   2. MOCK IMAGES
-   Real projects store image files; this MVP generates small SVG images
-   in code so everything works offline with zero asset files.
-   When the backend is ready, image_path will simply become a URL like
-   "/uploads/products/123.jpg" and these helpers can be deleted.
+   2. PLACEHOLDER ART
+   No file uploads in this MVP — small SVG images are generated in code
+   from the product emoji / company initial, entirely client-side.
    ===================================================================== */
 
 function svgUri(svg) {
@@ -303,445 +358,122 @@ const CATEGORY_COLORS = {
   6: ["#3f6e7d", "#1f3a44"]  // chemicals — steel blue
 };
 
+const LOGO_COLORS = ["#a8552c", "#b07c1f", "#6d6a63", "#7a3b5e", "#5d7c3a", "#7c4a32", "#3f6e7d", "#8a2f2f", "#9d5f0c", "#2a6f6a"];
 
-/* =====================================================================
-   3. MOCK DATABASE
-   These arrays mirror the future SQL tables one-to-one (same names,
-   snake_case columns), so the Java engineer can map them directly to
-   JPA entities. Localized text uses *_en / *_uz column pairs.
-   ===================================================================== */
+function companyLogo(company) {
+  const letter = (company.company_name || "?").trim().charAt(0).toUpperCase() || "?";
+  const color = LOGO_COLORS[(company.id || 0) % LOGO_COLORS.length];
+  return makeLogo(letter, color);
+}
 
-const DB = {
-
-  // TABLE users (id, email, password, role)
-  // NOTE: passwords are placeholders — NEVER store plaintext passwords in a real backend.
-  users: [
-    { id: 1, email: "buyer@example.com",  password: "<hashed>", role: "buyer" },
-    { id: 2, email: "vendor@zarafshon.uz", password: "<hashed>", role: "vendor" },
-    { id: 3, email: "admin@karvon.uz",    password: "<hashed>", role: "admin" }
-  ],
-
-  // TABLE categories (id, name, icon) + localized names
-  categories: [
-    { id: 1, name_en: "Textiles & Garments",      name_uz: "To‘qimachilik",          icon: "🧵", desc_en: "Yarn, fabrics, apparel",          desc_uz: "Ip, mato, kiyim" },
-    { id: 2, name_en: "Food & Dried Fruits",      name_uz: "Oziq-ovqat va quruq meva", icon: "🍇", desc_en: "Raisins, apricots, nuts, juices", desc_uz: "Mayiz, turshak, yong‘oq, sharbat" },
-    { id: 3, name_en: "Construction Materials",   name_uz: "Qurilish mollari",        icon: "🧱", desc_en: "Tiles, cement, plaster",          desc_uz: "Kafel, sement, suvoq" },
-    { id: 4, name_en: "Agriculture",              name_uz: "Qishloq xo‘jaligi",       icon: "🌾", desc_en: "Fresh produce, seeds",            desc_uz: "Yangi mahsulot, urug‘lar" },
-    { id: 5, name_en: "Leather & Footwear",       name_uz: "Charm va poyabzal",       icon: "🧥", desc_en: "Leather goods, shoes",            desc_uz: "Charm buyumlar, poyabzal" },
-    { id: 6, name_en: "Chemicals & Fertilizers",  name_uz: "Kimyo va o‘g‘itlar",      icon: "⚗️", desc_en: "Fertilizers, industrial chems",   desc_uz: "O‘g‘itlar, sanoat kimyosi" }
-  ],
-
-  // TABLE companies (id, user_id, company_name, logo, banner, description,
-  //                  address, phone, email, website, status)
-  // + region/category_id/rating used by the directory filters.
-  companies: [
-    {
-      id: 1, user_id: 2, company_name: "Zarafshon Textile LLC",
-      logo: makeLogo("Z", "#a8552c"), banner: "",
-      category_id: 1, region: "Tashkent", rating: 4.9, status: "approved",
-      description_en: "Vertically integrated cotton mill producing combed yarn, knit fabric and ready-made garments. OEKO-TEX certified, exporting since 2009.",
-      description_uz: "Taralgan ip, trikotaj mato va tayyor kiyim ishlab chiqaruvchi to‘liq siklli paxta korxonasi. OEKO-TEX sertifikatiga ega, 2009-yildan beri eksport qiladi.",
-      address: "Yunusabad district, Tashkent, Uzbekistan",
-      phone: "+998 71 200 11 22", email: "export@zarafshon.uz", website: "https://zarafshon.uz"
-    },
-    {
-      id: 2, user_id: null, company_name: "Samarkand Golden Fruits",
-      logo: makeLogo("S", "#b07c1f"), banner: "",
-      category_id: 2, region: "Samarkand", rating: 4.8, status: "approved",
-      description_en: "Family-owned processor of sun-dried raisins, apricots and walnut kernels. HACCP certified, shipping to 18 countries.",
-      description_uz: "Quyoshda quritilgan mayiz, turshak va yong‘oq mag‘zini qayta ishlovchi oilaviy korxona. HACCP sertifikatiga ega, 18 davlatga yetkazib beradi.",
-      address: "Registan street 14, Samarkand, Uzbekistan",
-      phone: "+998 66 233 44 55", email: "sales@samgold.uz", website: "https://samgold.uz"
-    },
-    {
-      id: 3, user_id: null, company_name: "Fergana Ceramics Group",
-      logo: makeLogo("F", "#6d6a63"), banner: "",
-      category_id: 3, region: "Fergana", rating: 4.5, status: "approved",
-      description_en: "Manufacturer of glazed ceramic tiles and gypsum-based building mixes with 40,000 m² monthly capacity.",
-      description_uz: "Oyiga 40 000 m² quvvatga ega sirlangan kafel va gips asosidagi qurilish aralashmalari ishlab chiqaruvchisi.",
-      address: "Industrial zone 3, Fergana, Uzbekistan",
-      phone: "+998 73 244 55 66", email: "info@ferceram.uz", website: "https://ferceram.uz"
-    },
-    {
-      id: 4, user_id: null, company_name: "Bukhara Silk House",
-      logo: makeLogo("B", "#7a3b5e"), banner: "",
-      category_id: 1, region: "Bukhara", rating: 4.7, status: "approved",
-      description_en: "Atelier producing handwoven adras and silk fabrics using traditional ikat techniques for fashion houses worldwide.",
-      description_uz: "An’anaviy ikat texnikasida qo‘lda to‘qilgan adras va ipak matolarni dunyo moda uylari uchun ishlab chiqaruvchi ustaxona.",
-      address: "Old city, Bukhara, Uzbekistan",
-      phone: "+998 65 221 33 44", email: "hello@bukharasilk.uz", website: "https://bukharasilk.uz"
-    },
-    {
-      id: 5, user_id: null, company_name: "Andijan AgroExport",
-      logo: makeLogo("A", "#5d7c3a"), banner: "",
-      category_id: 4, region: "Andijan", rating: 4.3, status: "approved",
-      description_en: "Cooperative of 120 farms exporting fresh melons, stone fruit and vegetables with cold-chain logistics.",
-      description_uz: "Sovuq zanjir logistikasi bilan yangi qovun, danakli meva va sabzavot eksport qiluvchi 120 fermer kooperativi.",
-      address: "Bobur avenue 8, Andijan, Uzbekistan",
-      phone: "+998 74 223 77 88", email: "trade@andijanagro.uz", website: "https://andijanagro.uz"
-    },
-    {
-      id: 6, user_id: null, company_name: "Khorezm Leather Co.",
-      logo: makeLogo("K", "#7c4a32"), banner: "",
-      category_id: 5, region: "Khorezm", rating: 4.1, status: "approved",
-      description_en: "Tannery and garment factory producing genuine leather jackets, bags and accessories for European brands.",
-      description_uz: "Yevropa brendlari uchun tabiiy charm kurtkalar, sumkalar va aksessuarlar ishlab chiqaruvchi teri zavodi va fabrika.",
-      address: "Urganch, Khorezm region, Uzbekistan",
-      phone: "+998 62 224 66 77", email: "export@khorezmleather.uz", website: "https://khorezmleather.uz"
-    },
-    {
-      id: 7, user_id: null, company_name: "Navoi ChemPlant",
-      logo: makeLogo("N", "#3f6e7d"), banner: "",
-      category_id: 6, region: "Navoi", rating: 4.4, status: "approved",
-      description_en: "Producer of nitrogen fertilizers and industrial chemicals with rail access to all CIS markets.",
-      description_uz: "Barcha MDH bozorlariga temir yo‘l orqali chiqish imkoniga ega azotli o‘g‘itlar va sanoat kimyosi ishlab chiqaruvchisi.",
-      address: "Navoi industrial zone, Uzbekistan",
-      phone: "+998 79 225 88 99", email: "sales@navoichem.uz", website: "https://navoichem.uz"
-    },
-    {
-      id: 8, user_id: null, company_name: "Namangan Fruit Concentrates",
-      logo: makeLogo("N", "#8a2f2f"), banner: "",
-      category_id: 2, region: "Namangan", rating: 3.9, status: "approved",
-      description_en: "Juice concentrate plant processing apples, cherries and pomegranates into 70 Brix concentrates in aseptic packaging.",
-      description_uz: "Olma, gilos va anorni aseptik qadoqdagi 70 Brix konsentratlarga qayta ishlovchi sharbat zavodi.",
-      address: "Namangan, Uzbekistan",
-      phone: "+998 69 227 11 22", email: "office@namanganfruit.uz", website: "https://namanganfruit.uz"
-    }
-  ],
-
-  // TABLE products (id, company_id, title, description, category, moq, status)
-  // Units are localized too (pcs → dona).
-  products: [
-    {
-      id: 1, company_id: 1, category_id: 1, status: "approved",
-      title_en: "Combed Cotton Yarn Ne 30/1", title_uz: "Taralgan paxta ipi Ne 30/1",
-      description_en: "Ring-spun combed yarn from premium Uzbek cotton. Consistent quality for knitting and weaving, USTER tested, export packing on cones.",
-      description_uz: "Yuqori navli o‘zbek paxtasidan ring usulida yigirilgan taralgan ip. Trikotaj va to‘qish uchun barqaror sifat, USTER sinovidan o‘tgan.",
-      moq: 5000, unit_en: "kg", unit_uz: "kg", emoji: "🧶"
-    },
-    {
-      id: 2, company_id: 1, category_id: 1, status: "approved",
-      title_en: "Cotton T-Shirts 180 gsm", title_uz: "Paxta futbolkalar (180 g/m²)",
-      description_en: "Crew-neck T-shirts, 100% combed cotton 180 gsm. Custom colors, sizes S–3XL, private label and custom printing available.",
-      description_uz: "100% taralgan paxtadan 180 g/m² futbolkalar. Turli ranglar, S–3XL o‘lchamlar, xususiy brend va bosma xizmatlari mavjud.",
-      moq: 1000, unit_en: "pcs", unit_uz: "dona", emoji: "👕"
-    },
-    {
-      id: 3, company_id: 4, category_id: 1, status: "approved",
-      title_en: "Handwoven Adras Silk Fabric", title_uz: "Qo‘lda to‘qilgan adras matosi",
-      description_en: "Traditional ikat-dyed adras, 50% silk 50% cotton, width 40 cm. Each batch is unique — ideal for fashion and interior brands.",
-      description_uz: "An’anaviy ikat usulida bo‘yalgan adras, 50% ipak 50% paxta, eni 40 sm. Har bir partiya noyob — moda va interyer brendlari uchun.",
-      moq: 300, unit_en: "m", unit_uz: "m", emoji: "🧣"
-    },
-    {
-      id: 4, company_id: 2, category_id: 2, status: "approved",
-      title_en: "Golden Sultana Raisins", title_uz: "“Sultoni” oltin mayiz",
-      description_en: "Sun-dried golden sultanas, size jumbo, moisture max 15%. Packed in 10 kg cartons, full export documentation provided.",
-      description_uz: "Quyoshda quritilgan yirik oltin mayiz, namligi maks. 15%. 10 kg karton qutilarda, to‘liq eksport hujjatlari bilan.",
-      moq: 1000, unit_en: "kg", unit_uz: "kg", emoji: "🍇"
-    },
-    {
-      id: 5, company_id: 2, category_id: 2, status: "approved",
-      title_en: "Sun-Dried Apricots", title_uz: "Quyoshda quritilgan turshak",
-      description_en: "Natural dried apricots without sulfur, grades industrial and table. Sweet Samarkand varieties, harvest of this season.",
-      description_uz: "Oltingugurtsiz tabiiy turshak, sanoat va dasturxon navlari. Shirin Samarqand navlari, shu mavsum hosili.",
-      moq: 500, unit_en: "kg", unit_uz: "kg", emoji: "🍑"
-    },
-    {
-      id: 6, company_id: 2, category_id: 2, status: "approved",
-      title_en: "Walnut Kernels — Light Halves", title_uz: "Yong‘oq mag‘zi — oq yarmlar",
-      description_en: "Hand-cracked walnut kernels, light halves 80%+. Vacuum packed, lab tested for aflatoxin, ready for EU import.",
-      description_uz: "Qo‘lda chaqilgan yong‘oq mag‘zi, oq yarmlar 80%+. Vakuum qadoqlangan, aflatoksinga tekshirilgan, EI importiga tayyor.",
-      moq: 500, unit_en: "kg", unit_uz: "kg", emoji: "🌰"
-    },
-    {
-      id: 7, company_id: 3, category_id: 3, status: "approved",
-      title_en: "Glazed Ceramic Wall Tiles 30×60", title_uz: "Sirlangan devor kafeli 30×60",
-      description_en: "First-grade glazed tiles, matte and gloss finishes, 12 designs in stock. Palletized sea-freight packing.",
-      description_uz: "Birinchi nav sirlangan kafel, mat va yaltiroq, omborda 12 xil dizayn. Dengiz tashuviga mos palletlangan qadoq.",
-      moq: 500, unit_en: "m²", unit_uz: "m²", emoji: "🧱"
-    },
-    {
-      id: 8, company_id: 3, category_id: 3, status: "approved",
-      title_en: "Gypsum Plaster (25 kg bags)", title_uz: "Gips suvoq aralashmasi (25 kg)",
-      description_en: "Machine-grade gypsum plaster for interior walls. White, high adhesion, 25 kg moisture-proof bags.",
-      description_uz: "Ichki devorlar uchun mashina usulidagi gips suvoq. Oq, yuqori yopishqoqlik, namga chidamli 25 kg qoplar.",
-      moq: 2000, unit_en: "bags", unit_uz: "qop", emoji: "🏗️"
-    },
-    {
-      id: 9, company_id: 5, category_id: 4, status: "approved",
-      title_en: "Fresh “Torpedo” Melons", title_uz: "Yangi “Torpedo” qovunlari",
-      description_en: "Famous Uzbek Mirzachul melons, 4–8 kg each, brix 14+. Air and refrigerated truck delivery in season (July–October).",
-      description_uz: "Mashhur Mirzacho‘l qovunlari, har biri 4–8 kg, brix 14+. Mavsumda (iyul–oktabr) avia va refrijerator yetkazib berish.",
-      moq: 10000, unit_en: "kg", unit_uz: "kg", emoji: "🍈"
-    },
-    {
-      id: 10, company_id: 6, category_id: 5, status: "approved",
-      title_en: "Genuine Leather Jackets", title_uz: "Tabiiy charm kurtkalar",
-      description_en: "Men's and women's jackets from full-grain sheep leather. OEM production for European brands, 30-day lead time.",
-      description_uz: "To‘liq donali qo‘y terisidan erkaklar va ayollar kurtkalari. Yevropa brendlari uchun OEM ishlab chiqarish, 30 kunlik muddat.",
-      moq: 200, unit_en: "pcs", unit_uz: "dona", emoji: "🧥"
-    },
-    {
-      id: 11, company_id: 7, category_id: 6, status: "approved",
-      title_en: "Urea Fertilizer N46% (prilled)", title_uz: "Karbamid o‘g‘iti N46% (granula)",
-      description_en: "Prilled urea 46% nitrogen in 50 kg PP bags or big-bags. FCA/DAP terms, monthly volume up to 5,000 t.",
-      description_uz: "50 kg PP qoplarda yoki big-bag'larda 46% azotli granulali karbamid. FCA/DAP shartlari, oylik hajm 5 000 tonnagacha.",
-      moq: 25, unit_en: "t", unit_uz: "t", emoji: "🌱"
-    },
-    {
-      id: 12, company_id: 8, category_id: 2, status: "approved",
-      title_en: "Apple Juice Concentrate 70 Brix", title_uz: "Olma sharbati konsentrati (70 Brix)",
-      description_en: "Clarified apple juice concentrate, acidity 1.5–2.5%, aseptic bags in steel drums. Full EU lab analysis per batch.",
-      description_uz: "Tiniqlashtirilgan olma sharbati konsentrati, kislotaligi 1,5–2,5%, po‘lat bochkalarda aseptik qoplar. Har partiya uchun EI tahlili.",
-      moq: 5, unit_en: "t", unit_uz: "t", emoji: "🍎"
-    }
-  ],
-
-  // TABLE product_images (id, product_id, image_path) — generated below in seedImages()
-  product_images: [],
-
-  // TABLE price_tiers (id, product_id, min_qty, price)
-  price_tiers: [
-    { id: 1,  product_id: 1,  min_qty: 5000,  price: 2.85 },
-    { id: 2,  product_id: 1,  min_qty: 10000, price: 2.70 },
-    { id: 3,  product_id: 1,  min_qty: 20000, price: 2.55 },
-    { id: 4,  product_id: 2,  min_qty: 1000,  price: 2.90 },
-    { id: 5,  product_id: 2,  min_qty: 5000,  price: 2.55 },
-    { id: 6,  product_id: 2,  min_qty: 10000, price: 2.30 },
-    { id: 7,  product_id: 3,  min_qty: 300,   price: 11.50 },
-    { id: 8,  product_id: 3,  min_qty: 1000,  price: 10.20 },
-    { id: 9,  product_id: 3,  min_qty: 3000,  price: 9.00 },
-    { id: 10, product_id: 4,  min_qty: 1000,  price: 2.40 },
-    { id: 11, product_id: 4,  min_qty: 5000,  price: 2.15 },
-    { id: 12, product_id: 4,  min_qty: 10000, price: 1.95 },
-    { id: 13, product_id: 5,  min_qty: 500,   price: 3.80 },
-    { id: 14, product_id: 5,  min_qty: 2000,  price: 3.40 },
-    { id: 15, product_id: 5,  min_qty: 5000,  price: 3.10 },
-    { id: 16, product_id: 6,  min_qty: 500,   price: 6.80 },
-    { id: 17, product_id: 6,  min_qty: 2000,  price: 6.20 },
-    { id: 18, product_id: 6,  min_qty: 5000,  price: 5.70 },
-    { id: 19, product_id: 7,  min_qty: 500,   price: 6.40 },
-    { id: 20, product_id: 7,  min_qty: 2000,  price: 5.80 },
-    { id: 21, product_id: 7,  min_qty: 5000,  price: 5.20 },
-    { id: 22, product_id: 8,  min_qty: 2000,  price: 1.90 },
-    { id: 23, product_id: 8,  min_qty: 10000, price: 1.70 },
-    { id: 24, product_id: 8,  min_qty: 20000, price: 1.50 },
-    { id: 25, product_id: 9,  min_qty: 10000, price: 0.85 },
-    { id: 26, product_id: 9,  min_qty: 20000, price: 0.75 },
-    { id: 27, product_id: 9,  min_qty: 40000, price: 0.65 },
-    { id: 28, product_id: 10, min_qty: 200,   price: 48.00 },
-    { id: 29, product_id: 10, min_qty: 500,   price: 43.00 },
-    { id: 30, product_id: 10, min_qty: 1000,  price: 39.00 },
-    { id: 31, product_id: 11, min_qty: 25,    price: 295.00 },
-    { id: 32, product_id: 11, min_qty: 100,   price: 280.00 },
-    { id: 33, product_id: 11, min_qty: 500,   price: 265.00 },
-    { id: 34, product_id: 12, min_qty: 5,     price: 1150.00 },
-    { id: 35, product_id: 12, min_qty: 20,    price: 1080.00 },
-    { id: 36, product_id: 12, min_qty: 40,    price: 990.00 }
-  ],
-
-  // TABLE inquiries (id, buyer_name, buyer_email, product_id, company_id, quantity, message)
-  inquiries: []
-};
-
-// Generate 3 placeholder images for each seeded product.
-function seedImages() {
-  if (DB.product_images.length > 0) return;
-  let imgId = 1;
-  DB.products.forEach((p) => {
-    const colors = CATEGORY_COLORS[p.category_id] || CATEGORY_COLORS[1];
-    for (let v = 0; v < 3; v++) {
-      DB.product_images.push({
-        id: imgId++,
-        product_id: p.id,
-        image_path: makeProductImage(p.emoji, colors[0], colors[1], v)
-      });
-    }
-  });
+function productImages(product) {
+  const colors = CATEGORY_COLORS[product.category_id] || CATEGORY_COLORS[1];
+  return [0, 1, 2].map((variant) => makeProductImage(product.emoji || "\u{1F4E6}", colors[0], colors[1], variant));
 }
 
 
 /* =====================================================================
-   4. PERSISTENCE (localStorage)
-   Keeps vendor edits and inquiries between page reloads.
-   The whole section becomes unnecessary once the backend exists.
+   3. API LAYER
+   Thin fetch() wrappers around the FastAPI backend. JWT (if any) is sent
+   as a Bearer token; the backend rejects vendor/admin-only routes without it.
    ===================================================================== */
 
-const STORAGE_KEY = "karvon_db_v1";
+async function apiFetch(path, options = {}) {
+  const headers = Object.assign({ "Content-Type": "application/json" }, options.headers || {});
+  if (state.token) headers.Authorization = "Bearer " + state.token;
 
-function persistDB() {
-  // TODO: Remove when backend is connected — the database will be the source of truth.
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(DB));
-}
-
-function loadDB() {
-  seedImages();
-  const raw = localStorage.getItem(STORAGE_KEY);
-  if (!raw) return;
-  try {
-    const saved = JSON.parse(raw);
-    // Only restore tables a user can modify; static seed tables stay fresh.
-    ["companies", "products", "product_images", "price_tiers", "inquiries"].forEach((table) => {
-      if (Array.isArray(saved[table])) DB[table] = saved[table];
-    });
-  } catch (e) {
-    console.warn("Could not read saved data, using seed data.", e);
+  const res = await fetch(API_BASE_URL + path, Object.assign({}, options, { headers }));
+  if (!res.ok) {
+    let detail = res.statusText;
+    try { detail = (await res.json()).detail || detail; } catch (e) { /* non-JSON error body */ }
+    throw new Error(detail);
   }
+  if (res.status === 204) return null;
+  return res.json();
 }
-
-function resetDemoData() {
-  if (!confirm(t("confirmReset"))) return;
-  localStorage.removeItem(STORAGE_KEY);
-  location.reload();
-}
-
-// Simple unique id for new records. The real backend will auto-generate ids.
-function nextId(table) {
-  return table.reduce((max, row) => Math.max(max, row.id), 0) + 1;
-}
-
-
-/* =====================================================================
-   5. API LAYER  ★ The only section the Java engineer needs to touch ★
-   Each method maps to one REST endpoint (comment above it).
-   Replace bodies with fetch() calls; keep the same inputs/outputs.
-   ===================================================================== */
 
 const api = {
-
-  // TODO: Replace with backend API call → GET /api/categories
   getCategories() {
-    return DB.categories;
+    return apiFetch("/api/categories");
   },
 
-  // TODO: Replace with backend API call → GET /api/companies?region=&categoryId=&minRating=
   getCompanies(filters = {}) {
-    return DB.companies.filter((c) =>
-      (!filters.region || c.region === filters.region) &&
-      (!filters.categoryId || c.category_id === Number(filters.categoryId)) &&
-      (!filters.minRating || c.rating >= Number(filters.minRating))
-    );
+    const params = new URLSearchParams();
+    if (filters.region) params.set("region", filters.region);
+    if (filters.categoryId) params.set("categoryId", filters.categoryId);
+    if (filters.minRating) params.set("minRating", filters.minRating);
+    const qs = params.toString();
+    return apiFetch("/api/companies" + (qs ? "?" + qs : ""));
   },
 
-  // TODO: Replace with backend API call → GET /api/companies/{id}
-  getCompanyById(id) {
-    return DB.companies.find((c) => c.id === Number(id)) || null;
+  async getCompanyById(id) {
+    try { return await apiFetch(`/api/companies/${id}`); } catch (e) { return null; }
   },
 
-  // TODO: Replace with backend API call → PUT /api/companies/{id}
   updateCompany(id, data) {
-    const company = this.getCompanyById(id);
-    if (company) Object.assign(company, data);
-    persistDB();
-    return company;
+    return apiFetch(`/api/companies/${id}`, { method: "PUT", body: JSON.stringify(data) });
   },
 
-  // TODO: Replace with backend API call → GET /api/products?categoryId=&companyId=
   getProducts(filters = {}) {
-    return DB.products.filter((p) =>
-      (!filters.categoryId || p.category_id === Number(filters.categoryId)) &&
-      (!filters.companyId || p.company_id === Number(filters.companyId))
-    );
+    const params = new URLSearchParams();
+    if (filters.categoryId) params.set("categoryId", filters.categoryId);
+    if (filters.companyId) params.set("companyId", filters.companyId);
+    const qs = params.toString();
+    return apiFetch("/api/products" + (qs ? "?" + qs : ""));
   },
 
-  // TODO: Replace with backend API call → GET /api/products/{id}
-  getProductById(id) {
-    return DB.products.find((p) => p.id === Number(id)) || null;
+  async getProductById(id) {
+    try { return await apiFetch(`/api/products/${id}`); } catch (e) { return null; }
   },
 
-  // TODO: Replace with backend API call → GET /api/products/{id}/images
-  getProductImages(productId) {
-    return DB.product_images.filter((img) => img.product_id === Number(productId));
-  },
-
-  // TODO: Replace with backend API call → GET /api/products/{id}/price-tiers
   getPriceTiers(productId) {
-    return DB.price_tiers
-      .filter((tier) => tier.product_id === Number(productId))
-      .sort((a, b) => a.min_qty - b.min_qty);
+    return apiFetch(`/api/products/${productId}/price-tiers`);
   },
 
-  // TODO: Replace with backend API call → POST /api/products  (body: product + tiers)
   createProduct(data, tiers) {
-    const product = { id: nextId(DB.products), status: "pending", ...data };
-    DB.products.push(product);
-
-    tiers.forEach((tier) => {
-      DB.price_tiers.push({ id: nextId(DB.price_tiers), product_id: product.id, ...tier });
-    });
-
-    // Placeholder images until real upload exists (POST /api/products/{id}/images)
-    const colors = CATEGORY_COLORS[product.category_id] || CATEGORY_COLORS[1];
-    for (let v = 0; v < 3; v++) {
-      DB.product_images.push({
-        id: nextId(DB.product_images),
-        product_id: product.id,
-        image_path: makeProductImage(product.emoji || "📦", colors[0], colors[1], v)
-      });
-    }
-
-    persistDB();
-    return product;
+    return apiFetch("/api/products", { method: "POST", body: JSON.stringify(Object.assign({}, data, { tiers })) });
   },
 
-  // TODO: Replace with backend API call → PUT /api/products/{id}
   updateProduct(id, data, tiers) {
-    const product = this.getProductById(id);
-    if (!product) return null;
-    Object.assign(product, data);
-
-    // Replace this product's price tiers with the new set
-    DB.price_tiers = DB.price_tiers.filter((tier) => tier.product_id !== product.id);
-    tiers.forEach((tier) => {
-      DB.price_tiers.push({ id: nextId(DB.price_tiers), product_id: product.id, ...tier });
-    });
-
-    persistDB();
-    return product;
+    return apiFetch(`/api/products/${id}`, { method: "PUT", body: JSON.stringify(Object.assign({}, data, { tiers })) });
   },
 
-  // TODO: Replace with backend API call → DELETE /api/products/{id}
   deleteProduct(id) {
-    DB.products = DB.products.filter((p) => p.id !== Number(id));
-    DB.price_tiers = DB.price_tiers.filter((tier) => tier.product_id !== Number(id));
-    DB.product_images = DB.product_images.filter((img) => img.product_id !== Number(id));
-    persistDB();
+    return apiFetch(`/api/products/${id}`, { method: "DELETE" });
   },
 
-  // TODO: Replace with backend API call → POST /api/inquiries
   createInquiry(data) {
-    const inquiry = { id: nextId(DB.inquiries), created_at: new Date().toISOString(), ...data };
-    DB.inquiries.push(inquiry);
-    persistDB();
-    return inquiry;
+    return apiFetch("/api/inquiries", { method: "POST", body: JSON.stringify(data) });
   },
 
-  // TODO: Replace with backend API call → GET /api/companies/{id}/inquiries
   getInquiriesForCompany(companyId) {
-    return DB.inquiries.filter((q) => q.company_id === Number(companyId));
+    return apiFetch(`/api/companies/${companyId}/inquiries`);
   },
 
-  // TODO: Replace with backend API call → GET /api/search?q=
   search(query) {
-    const q = query.toLowerCase();
-    const products = DB.products.filter((p) =>
-      loc(p, "title").toLowerCase().includes(q) ||
-      p.title_en.toLowerCase().includes(q) ||
-      loc(p, "description").toLowerCase().includes(q)
-    );
-    const companies = DB.companies.filter((c) =>
-      c.company_name.toLowerCase().includes(q) ||
-      loc(c, "description").toLowerCase().includes(q) ||
-      c.region.toLowerCase().includes(q)
-    );
-    return { products, companies };
+    return apiFetch(`/api/search?q=${encodeURIComponent(query)}`);
+  },
+
+  login(email, password) {
+    return apiFetch("/api/auth/login", { method: "POST", body: JSON.stringify({ email, password }) });
+  },
+
+  createExporter(data) {
+    return apiFetch("/api/admin/exporters", { method: "POST", body: JSON.stringify(data) });
+  },
+
+  getAdminStats() {
+    return apiFetch("/api/admin/stats");
+  },
+
+  generateAiProfile(data) {
+    return apiFetch("/api/ai/generate-profile", { method: "POST", body: JSON.stringify(data) });
   }
 };
 
 
 /* =====================================================================
-   6. RENDER HELPERS & VIEWS
+   4. RENDER HELPERS & VIEWS
    ===================================================================== */
 
 // Prevent HTML injection when showing user-typed values.
@@ -752,12 +484,12 @@ function escapeHtml(value) {
 }
 
 function starsHtml(rating) {
-  const full = Math.round(rating);
-  return `<span class="stars">${"★".repeat(full)}<span class="off">${"★".repeat(5 - full)}</span></span> <small>${rating.toFixed(1)}</small>`;
+  const full = Math.round(rating || 0);
+  return `<span class="stars">${"★".repeat(full)}<span class="off">${"★".repeat(5 - full)}</span></span> <small>${(rating || 0).toFixed(1)}</small>`;
 }
 
 function categoryName(categoryId) {
-  const cat = DB.categories.find((c) => c.id === Number(categoryId));
+  const cat = state.categories.find((c) => c.id === Number(categoryId));
   return cat ? loc(cat, "name") : "";
 }
 
@@ -766,32 +498,33 @@ function statusBadge(status) {
   return `<span class="badge badge-status ${isApproved ? "" : "pending"}">${isApproved ? t("statusApproved") : t("statusPending")}</span>`;
 }
 
-function mainImage(productId) {
-  const images = api.getProductImages(productId);
-  return images.length ? images[0].image_path : "";
+function trustBadgeHtml(company) {
+  if (company.status !== "approved") return "";
+  return `<span class="trust-badge" title="${escapeHtml(t("trustBadgeTitle"))}">✓ ${t("trustBadgeLabel")}</span>`;
 }
 
-function lowestPrice(productId) {
-  const tiers = api.getPriceTiers(productId);
-  return tiers.length ? Math.min(...tiers.map((tier) => tier.price)) : null;
+const REVENUE_BAND_LABELS = {
+  "<100k": "< $100K", "100k-1m": "$100K – $1M", "1m-5m": "$1M – $5M", "5m+": "$5M+"
+};
+function revenueBandLabel(band) {
+  return REVENUE_BAND_LABELS[band] || band;
 }
 
 // ---------- Card templates ----------
 
 function productCardHtml(p) {
-  const company = api.getCompanyById(p.company_id);
-  const price = lowestPrice(p.id);
+  const images = productImages(p);
+  const price = p.price_from;
   return `
     <article class="card">
-      <a href="#/product/${p.id}"><img class="card-media" src="${mainImage(p.id)}" alt="${escapeHtml(loc(p, "title"))}" /></a>
+      <a href="#/product/${p.id}"><img class="card-media" src="${images[0]}" alt="${escapeHtml(loc(p, "title"))}" /></a>
       <div class="card-body">
         <div><span class="badge">${categoryName(p.category_id)}</span></div>
         <h3>${escapeHtml(loc(p, "title"))}</h3>
         <p class="card-meta">
           <span><strong>${t("moqShort")}:</strong> ${p.moq.toLocaleString()} ${escapeHtml(loc(p, "unit"))}</span>
-          <span><strong>${t("seller")}:</strong> ${company ? escapeHtml(company.company_name) : "—"}</span>
         </p>
-        ${price !== null ? `<span class="price-from">$${price.toFixed(2)} <small>/ ${escapeHtml(loc(p, "unit"))}</small></span>` : ""}
+        ${price != null ? `<span class="price-from">$${price.toFixed(2)} <small>/ ${escapeHtml(loc(p, "unit"))}</small></span>` : ""}
         <a class="btn btn-primary btn-sm" href="#/product/${p.id}">${t("viewDetails")}</a>
       </div>
     </article>`;
@@ -802,7 +535,7 @@ function companyCardHtml(c) {
     <article class="card">
       <div class="card-body">
         <div class="company-head">
-          <img class="company-logo" src="${c.logo}" alt="" />
+          <img class="company-logo" src="${companyLogo(c)}" alt="" />
           <div>
             <h3>${escapeHtml(c.company_name)}</h3>
             ${starsHtml(c.rating)}
@@ -818,9 +551,8 @@ function companyCardHtml(c) {
 
 // ---------- Home ----------
 
-function renderHome() {
-  const companies = api.getCompanies();
-  const products = api.getProducts();
+async function renderHome() {
+  const [companies, products] = await Promise.all([api.getCompanies(), api.getProducts()]);
   const regions = [...new Set(companies.map((c) => c.region))];
 
   document.getElementById("heroStats").innerHTML = `
@@ -828,7 +560,7 @@ function renderHome() {
     <div><strong>${products.length}</strong><span>${t("statProducts")}</span></div>
     <div><strong>${regions.length}</strong><span>${t("statRegions")}</span></div>`;
 
-  document.getElementById("categoryGrid").innerHTML = api.getCategories()
+  document.getElementById("categoryGrid").innerHTML = state.categories
     .map((cat) => `
       <div class="category-card" onclick="location.hash='#/products/${cat.id}'">
         <div class="cat-icon">${cat.icon}</div>
@@ -851,13 +583,13 @@ function renderHome() {
 
 // ---------- Company directory ----------
 
-function renderCompanyDirectory() {
+async function renderCompanyDirectory() {
   const filters = {
     region: document.getElementById("regionFilter").value,
     categoryId: document.getElementById("companyCategoryFilter").value,
     minRating: document.getElementById("ratingFilter").value
   };
-  const companies = api.getCompanies(filters);
+  const companies = await api.getCompanies(filters);
 
   document.getElementById("companyGrid").innerHTML = companies.map(companyCardHtml).join("");
   document.getElementById("companyEmpty").classList.toggle("hidden", companies.length > 0);
@@ -865,9 +597,9 @@ function renderCompanyDirectory() {
 
 // ---------- Products list ----------
 
-function renderProductList() {
+async function renderProductList() {
   const categoryId = document.getElementById("productCategoryFilter").value;
-  const products = api.getProducts({ categoryId });
+  const products = await api.getProducts({ categoryId });
 
   document.getElementById("productGrid").innerHTML = products.map(productCardHtml).join("");
   document.getElementById("productEmpty").classList.toggle("hidden", products.length > 0);
@@ -875,46 +607,60 @@ function renderProductList() {
 
 // ---------- Company mini-site ----------
 
-function renderCompanyProfile(companyId) {
-  const c = api.getCompanyById(companyId);
+async function renderCompanyProfile(companyId) {
+  const c = await api.getCompanyById(companyId);
   const box = document.getElementById("companyProfile");
   if (!c) {
     box.innerHTML = `<p class="empty-note">${t("noResults")}</p>`;
     return;
   }
-  const companyProducts = api.getProducts({ companyId: c.id });
+  const companyProducts = await api.getProducts({ companyId: c.id });
 
-  const certTiles = ["tileCertificate", "tileLicense", "tileExportDoc", "tileQuality"]
-    .map((key) => `<div class="placeholder-tile"><span><span class="tile-icon">📄</span>${t(key)}</span></div>`)
-    .join("");
+  const certTiles = (c.certificates && c.certificates.length)
+    ? c.certificates.map((item) => `<div class="placeholder-tile media-tile"><span><span class="tile-icon">\u{1F4C4}</span>${escapeHtml(item.title)}</span></div>`).join("")
+    : ["tileCertificate", "tileLicense", "tileExportDoc", "tileQuality"]
+        .map((key) => `<div class="placeholder-tile"><span><span class="tile-icon">\u{1F4C4}</span>${t(key)}</span></div>`).join("");
 
-  const galleryTiles = ["tileFactory", "tileOffice", "tileProduction", "tileWarehouse"]
-    .map((key) => `<div class="placeholder-tile"><span><span class="tile-icon">🖼️</span>${t(key)}</span></div>`)
-    .join("");
+  const galleryTiles = (c.gallery && c.gallery.length)
+    ? c.gallery.map((item) => `<div class="placeholder-tile media-tile"><span><span class="tile-icon">\u{1F5BC}️</span>${escapeHtml(item.title)}</span></div>`).join("")
+    : ["tileFactory", "tileOffice", "tileProduction", "tileWarehouse"]
+        .map((key) => `<div class="placeholder-tile"><span><span class="tile-icon">\u{1F5BC}️</span>${t(key)}</span></div>`).join("");
+
+  const overviewItems = [
+    c.revenue_band ? { label: t("fRevenueBand"), value: revenueBandLabel(c.revenue_band) } : null,
+    c.founded_year ? { label: t("fFoundedYear"), value: c.founded_year } : null,
+    c.employee_count ? { label: t("fEmployeeCount"), value: c.employee_count } : null,
+    (c.export_countries && c.export_countries.length) ? { label: t("fExportCountries"), value: c.export_countries.join(", ") } : null
+  ].filter(Boolean);
 
   box.innerHTML = `
     <div class="profile-card">
       <div class="profile-banner"></div>
       <div class="profile-main">
-        <img class="profile-logo" src="${c.logo}" alt="" />
+        <img class="profile-logo" src="${companyLogo(c)}" alt="" />
         <div class="profile-info">
-          <h2>${escapeHtml(c.company_name)}</h2>
+          <h2>${escapeHtml(c.company_name)} ${trustBadgeHtml(c)}</h2>
           <div class="profile-meta">
             <span class="badge badge-teal">${categoryName(c.category_id)}</span>
-            <span>📍 ${escapeHtml(c.region)}</span>
+            <span>\u{1F4CD} ${escapeHtml(c.region)}</span>
             ${starsHtml(c.rating)}
             ${statusBadge(c.status)}
           </div>
           <p>${escapeHtml(loc(c, "description"))}</p>
+          ${c.about_en ? `<p class="about-text">${escapeHtml(loc(c, "about"))}</p>` : ""}
         </div>
         <div class="contact-card">
           <h4>${t("contactTitle")}</h4>
-          <p>📍 ${escapeHtml(c.address)}</p>
-          <p>📞 ${escapeHtml(c.phone)}</p>
+          <p>\u{1F4CD} ${escapeHtml(c.address)}</p>
+          <p>\u{1F4DE} ${escapeHtml(c.phone)}</p>
           <p>✉️ <a href="mailto:${escapeHtml(c.email)}">${escapeHtml(c.email)}</a></p>
-          <p>🌐 <a href="${escapeHtml(c.website)}" target="_blank" rel="noopener">${escapeHtml(c.website)}</a></p>
+          <p>\u{1F310} <a href="${escapeHtml(c.website)}" target="_blank" rel="noopener">${escapeHtml(c.website)}</a></p>
         </div>
       </div>
+      ${overviewItems.length ? `
+        <div class="overview-strip">
+          ${overviewItems.map((item) => `<div class="overview-item"><span>${escapeHtml(item.label)}</span><strong>${escapeHtml(String(item.value))}</strong></div>`).join("")}
+        </div>` : ""}
     </div>
 
     <div class="profile-section">
@@ -935,19 +681,21 @@ function renderCompanyProfile(companyId) {
 
 // ---------- Product detail ----------
 
-function renderProductDetail(productId) {
-  const p = api.getProductById(productId);
+async function renderProductDetail(productId) {
+  const p = await api.getProductById(productId);
   const box = document.getElementById("productDetail");
   if (!p) {
     box.innerHTML = `<p class="empty-note">${t("noResults")}</p>`;
     return;
   }
-  const company = api.getCompanyById(p.company_id);
-  const images = api.getProductImages(p.id);
-  const tiers = api.getPriceTiers(p.id);
+  const [company, tiers] = await Promise.all([
+    api.getCompanyById(p.company_id),
+    api.getPriceTiers(p.id)
+  ]);
+  const images = productImages(p);
 
   const thumbs = images
-    .map((img, i) => `<img src="${img.image_path}" class="${i === 0 ? "active" : ""}" onclick="swapGalleryImage(this)" alt="" />`)
+    .map((src, i) => `<img src="${src}" class="${i === 0 ? "active" : ""}" onclick="swapGalleryImage(this)" alt="" />`)
     .join("");
 
   const tierRows = tiers
@@ -961,14 +709,14 @@ function renderProductDetail(productId) {
   box.innerHTML = `
     <div class="product-detail-grid">
       <div>
-        <img class="gallery-main" id="galleryMain" src="${images.length ? images[0].image_path : ""}" alt="${escapeHtml(loc(p, "title"))}" />
+        <img class="gallery-main" id="galleryMain" src="${images[0]}" alt="${escapeHtml(loc(p, "title"))}" />
         <div class="gallery-thumbs">${thumbs}</div>
       </div>
       <div class="product-info">
         <span class="badge">${categoryName(p.category_id)}</span>
         <h2>${escapeHtml(loc(p, "title"))}</h2>
         <p class="seller-line">${t("seller")}:
-          ${company ? `<a href="#/company/${company.id}">${escapeHtml(company.company_name)}</a> · 📍 ${escapeHtml(company.region)}` : "—"}
+          ${company ? `<a href="#/company/${company.id}">${escapeHtml(company.company_name)}</a> · \u{1F4CD} ${escapeHtml(company.region)}` : "—"}
         </p>
         <p>${escapeHtml(loc(p, "description"))}</p>
         <span class="moq-line">${t("moqShort")}: ${p.moq.toLocaleString()} ${escapeHtml(loc(p, "unit"))}</span>
@@ -992,9 +740,9 @@ function swapGalleryImage(thumb) {
 
 // ---------- Search results ----------
 
-function renderSearchResults(query) {
+async function renderSearchResults(query) {
   document.getElementById("searchQueryLabel").textContent = query;
-  const { products, companies } = api.search(query);
+  const { products, companies } = await api.search(query);
   const box = document.getElementById("searchResults");
 
   if (products.length === 0 && companies.length === 0) {
@@ -1013,31 +761,43 @@ function renderSearchResults(query) {
 
 // ---------- Vendor dashboard ----------
 
-function renderDashboard() {
+async function renderDashboard() {
   const isVendor = state.role === "vendor";
   document.getElementById("dashboardLocked").classList.toggle("hidden", isVendor);
   document.getElementById("dashboardContent").classList.toggle("hidden", !isVendor);
   if (!isVendor) return;
 
-  // Pre-fill the company form with the logged-in vendor's company
-  const c = api.getCompanyById(state.vendorCompanyId);
+  const c = await api.getCompanyById(state.companyId);
   if (c) {
     document.getElementById("cName").value = c.company_name;
+    document.getElementById("cCategory").value = c.category_id || "";
+    document.getElementById("cRegion").value = c.region;
+    document.getElementById("cAboutEn").value = c.about_en || "";
+    document.getElementById("cAboutUz").value = c.about_uz || "";
     document.getElementById("cDescEn").value = c.description_en;
     document.getElementById("cDescUz").value = c.description_uz || "";
-    document.getElementById("cRegion").value = c.region;
+    document.getElementById("cRevenueBand").value = c.revenue_band || "";
+    document.getElementById("cFoundedYear").value = c.founded_year || "";
+    document.getElementById("cEmployeeCount").value = c.employee_count || "";
+    document.getElementById("cExportCountries").value = (c.export_countries || []).join(", ");
     document.getElementById("cPhone").value = c.phone;
     document.getElementById("cEmail").value = c.email;
     document.getElementById("cWebsite").value = c.website;
     document.getElementById("cAddress").value = c.address;
+
+    document.getElementById("certificatesRows").innerHTML = "";
+    (c.certificates || []).forEach((item) => addRepeaterRow("certificatesRows", item.title, item.url));
+    document.getElementById("galleryRows").innerHTML = "";
+    (c.gallery || []).forEach((item) => addRepeaterRow("galleryRows", item.title, item.url));
+
+    document.getElementById("embedCodeBox").value = embedCodeFor(c.id);
   }
 
-  renderVendorProductTable();
-  renderVendorInquiries();
+  await Promise.all([renderVendorProductTable(), renderVendorInquiries()]);
 }
 
-function renderVendorProductTable() {
-  const products = api.getProducts({ companyId: state.vendorCompanyId });
+async function renderVendorProductTable() {
+  const products = await api.getProducts({ companyId: state.companyId });
   document.getElementById("vendorProductRows").innerHTML = products
     .map((p) => `
       <tr>
@@ -1055,18 +815,17 @@ function renderVendorProductTable() {
     .join("");
 }
 
-function renderVendorInquiries() {
-  const inquiries = api.getInquiriesForCompany(state.vendorCompanyId);
+async function renderVendorInquiries() {
+  const inquiries = await api.getInquiriesForCompany(state.companyId);
   document.getElementById("inquiryEmpty").classList.toggle("hidden", inquiries.length > 0);
   document.getElementById("vendorInquiryRows").innerHTML = inquiries
     .map((q) => {
-      const product = api.getProductById(q.product_id);
       const date = new Date(q.created_at).toLocaleDateString(state.lang === "uz" ? "uz-UZ" : "en-GB");
       return `
         <tr>
           <td>${date}</td>
           <td>${escapeHtml(q.buyer_name)}<br /><small>${escapeHtml(q.buyer_email)}</small></td>
-          <td>${product ? escapeHtml(loc(product, "title")) : "—"}</td>
+          <td>${q.product_title ? escapeHtml(q.product_title) : "—"}</td>
           <td>${Number(q.quantity).toLocaleString()}</td>
           <td>${escapeHtml(q.message)}</td>
         </tr>`;
@@ -1085,20 +844,20 @@ function readTierInputs() {
   return tiers;
 }
 
-function startProductEdit(productId) {
-  const p = api.getProductById(productId);
+async function startProductEdit(productId) {
+  const p = await api.getProductById(productId);
   if (!p) return;
 
   document.getElementById("pEditId").value = p.id;
   document.getElementById("pTitleEn").value = p.title_en;
   document.getElementById("pTitleUz").value = p.title_uz || "";
-  document.getElementById("pCategory").value = p.category_id;
+  document.getElementById("pCategory").value = p.category_id || "";
   document.getElementById("pDescEn").value = p.description_en;
   document.getElementById("pDescUz").value = p.description_uz || "";
   document.getElementById("pMoq").value = p.moq;
   document.getElementById("pUnit").value = p.unit_en;
 
-  const tiers = api.getPriceTiers(p.id);
+  const tiers = await api.getPriceTiers(p.id);
   for (let i = 1; i <= 3; i++) {
     document.getElementById(`tier${i}Qty`).value = tiers[i - 1] ? tiers[i - 1].min_qty : "";
     document.getElementById(`tier${i}Price`).value = tiers[i - 1] ? tiers[i - 1].price : "";
@@ -1118,34 +877,42 @@ function cancelProductEdit() {
   document.getElementById("productCancelBtn").classList.add("hidden");
 }
 
-function removeProduct(productId) {
+async function removeProduct(productId) {
   if (!confirm(t("confirmDelete"))) return;
-  api.deleteProduct(productId);
-  renderVendorProductTable();
-  showToast(t("productDeleted"), "success");
+  try {
+    await api.deleteProduct(productId);
+    await renderVendorProductTable();
+    showToast(t("productDeleted"), "success");
+  } catch (err) {
+    showToast(err.message || t("genericError"), "error");
+  }
 }
 
-// ---------- Admin placeholder ----------
+// ---------- Admin ----------
 
-function renderAdmin() {
-  const pendingProducts = DB.products.filter((p) => p.status === "pending").length;
+async function renderAdmin() {
+  const isAdmin = state.role === "admin";
+  document.getElementById("adminLocked").classList.toggle("hidden", isAdmin);
+  document.getElementById("adminContent").classList.toggle("hidden", !isAdmin);
+  if (!isAdmin) return;
+
+  const stats = await api.getAdminStats();
   document.getElementById("adminStats").innerHTML = `
-    <div class="stat-card"><strong>${DB.companies.length}</strong><span>${t("statCompanies")}</span></div>
-    <div class="stat-card"><strong>${pendingProducts}</strong><span>${t("statPendingProducts")}</span></div>
-    <div class="stat-card"><strong>${DB.inquiries.length}</strong><span>${t("statInquiries")}</span></div>
-    <div class="stat-card"><strong>${DB.users.length}</strong><span>${t("statUsers")}</span></div>`;
+    <div class="stat-card"><strong>${stats.companies}</strong><span>${t("statCompanies")}</span></div>
+    <div class="stat-card"><strong>${stats.pending_products}</strong><span>${t("statPendingProducts")}</span></div>
+    <div class="stat-card"><strong>${stats.inquiries}</strong><span>${t("statInquiries")}</span></div>
+    <div class="stat-card"><strong>${stats.users}</strong><span>${t("statUsers")}</span></div>`;
 }
 
 // ---------- Inquiry modal ----------
 
-function openInquiryModal(productId) {
-  // Demo of role logic: guests must "log in" as a buyer first.
-  // TODO: Replace with real auth check from backend session/JWT.
+async function openInquiryModal(productId) {
+  // Buyers don't need an account; guests are nudged to switch first.
   if (state.role === "guest") {
     showToast(t("guestInquiryHint"), "error");
     return;
   }
-  const p = api.getProductById(productId);
+  const p = await api.getProductById(productId);
   if (!p) return;
   document.getElementById("inquiryProductId").value = p.id;
   document.getElementById("inquiryProductLabel").textContent = loc(p, "title");
@@ -1169,14 +936,251 @@ function showToast(message, type = "success") {
   toastTimer = setTimeout(() => toast.classList.remove("show"), 3500);
 }
 
+function copyText(text) {
+  navigator.clipboard.writeText(text)
+    .then(() => showToast(t("copied"), "success"))
+    .catch(() => showToast(t("copyFailed"), "error"));
+}
+
+
+/* =====================================================================
+   5. AUTH (login, logout, admin "open exporter account")
+   ===================================================================== */
+
+function renderAuthControls() {
+  const box = document.getElementById("authControls");
+  const isStaff = state.role === "vendor" || state.role === "admin";
+
+  if (isStaff) {
+    box.innerHTML = `
+      <span class="auth-chip">${escapeHtml(state.userEmail || "")} · ${t(state.role === "admin" ? "roleAdmin" : "roleVendor")}</span>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="logout()">${t("logout")}</button>`;
+  } else {
+    box.innerHTML = `
+      <div class="guest-toggle" role="group">
+        <button type="button" class="${state.role === "guest" ? "active" : ""}" onclick="setGuestRole('guest')">${t("roleGuest")}</button>
+        <button type="button" class="${state.role === "buyer" ? "active" : ""}" onclick="setGuestRole('buyer')">${t("roleBuyer")}</button>
+      </div>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="openLoginModal()">${t("signIn")}</button>`;
+  }
+
+  document.getElementById("navDashboard").classList.toggle("hidden", state.role !== "vendor");
+  document.getElementById("navAdmin").classList.toggle("hidden", state.role !== "admin");
+}
+
+function setGuestRole(role) {
+  state.role = role;
+  localStorage.setItem("b2e_role", role);
+  renderAuthControls();
+  router();
+}
+
+function logout() {
+  state.token = null;
+  state.role = "guest";
+  state.companyId = null;
+  state.userEmail = null;
+  localStorage.removeItem("b2e_token");
+  localStorage.removeItem("b2e_company_id");
+  localStorage.removeItem("b2e_user_email");
+  localStorage.setItem("b2e_role", "guest");
+  renderAuthControls();
+  location.hash = "#/home";
+  router();
+}
+
+function openLoginModal() {
+  document.getElementById("loginModal").classList.remove("hidden");
+  document.getElementById("loginEmail").focus();
+}
+
+function closeLoginModal() {
+  document.getElementById("loginModal").classList.add("hidden");
+  document.getElementById("loginError").classList.add("hidden");
+}
+
+async function handleLoginSubmit(e) {
+  e.preventDefault();
+  const email = document.getElementById("loginEmail").value.trim();
+  const password = document.getElementById("loginPassword").value;
+  try {
+    const res = await api.login(email, password);
+    state.token = res.token;
+    state.role = res.role;
+    state.companyId = res.company_id;
+    state.userEmail = res.email;
+    localStorage.setItem("b2e_token", state.token);
+    localStorage.setItem("b2e_role", state.role);
+    localStorage.setItem("b2e_user_email", state.userEmail);
+    if (state.companyId) localStorage.setItem("b2e_company_id", state.companyId);
+    else localStorage.removeItem("b2e_company_id");
+
+    closeLoginModal();
+    e.target.reset();
+    renderAuthControls();
+    showToast(t("loginSuccess"), "success");
+    location.hash = state.role === "admin" ? "#/admin" : "#/dashboard";
+    router();
+  } catch (err) {
+    const errBox = document.getElementById("loginError");
+    errBox.textContent = err.message || t("loginFailed");
+    errBox.classList.remove("hidden");
+  }
+}
+
+async function handleExporterFormSubmit(e) {
+  e.preventDefault();
+  try {
+    const res = await api.createExporter({
+      company_name: document.getElementById("exCompanyName").value.trim(),
+      contact_email: document.getElementById("exEmail").value.trim(),
+      contact_phone: document.getElementById("exPhone").value.trim()
+    });
+    const box = document.getElementById("exporterCredentials");
+    box.classList.remove("hidden");
+    box.innerHTML = `
+      <p>${t("exporterCreated")}</p>
+      <p><strong>${t("fEmail")}:</strong> ${escapeHtml(res.login_email)}</p>
+      <p><strong>${t("tempPassword")}:</strong> <code>${escapeHtml(res.temp_password)}</code></p>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="copyText('${escapeHtml(res.login_email)} / ${escapeHtml(res.temp_password)}')">${t("copyCredentials")}</button>`;
+    e.target.reset();
+    await renderAdmin();
+  } catch (err) {
+    showToast(err.message || t("genericError"), "error");
+  }
+}
+
+
+/* =====================================================================
+   6. PROFILE CONSTRUCTOR (tabs, repeaters) + AI ASSISTANT WIDGET
+   ===================================================================== */
+
+function setupTabs() {
+  document.querySelectorAll(".tabs .tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tabs .tab-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      document.querySelectorAll(".tab-pane").forEach((pane) => {
+        pane.classList.toggle("hidden", pane.dataset.tabPane !== btn.dataset.tab);
+      });
+    });
+  });
+}
+
+function repeaterRowHtml(title, url) {
+  return `
+    <div class="repeater-row">
+      <input type="text" class="repeater-title" placeholder="${t("repeaterTitlePh")}" value="${escapeHtml(title || "")}" />
+      <input type="text" class="repeater-url" placeholder="${t("repeaterUrlPh")}" value="${escapeHtml(url || "")}" />
+      <button type="button" class="btn btn-danger btn-sm" onclick="this.closest('.repeater-row').remove()">×</button>
+    </div>`;
+}
+
+function addRepeaterRow(containerId, title, url) {
+  document.getElementById(containerId).insertAdjacentHTML("beforeend", repeaterRowHtml(title, url));
+}
+
+function readRepeaterRows(containerId) {
+  return [...document.querySelectorAll(`#${containerId} .repeater-row`)]
+    .map((row) => ({
+      title: row.querySelector(".repeater-title").value.trim(),
+      url: row.querySelector(".repeater-url").value.trim()
+    }))
+    .filter((item) => item.title);
+}
+
+function embedCodeFor(companyId) {
+  const url = `${location.origin}${location.pathname}#/widget/${companyId}`;
+  return `<iframe src="${url}" width="380" height="110" style="border:0;border-radius:12px;" loading="lazy"></iframe>`;
+}
+
+function copyEmbedCode() {
+  copyText(document.getElementById("embedCodeBox").value);
+}
+
+// ---------- AI assistant ----------
+
+let aiDraft = null;
+
+function openAiPanel() {
+  document.getElementById("aiPanel").classList.remove("hidden");
+}
+
+function closeAiPanel() {
+  document.getElementById("aiPanel").classList.add("hidden");
+}
+
+async function runAiGenerate() {
+  const pitch = document.getElementById("aiPitch").value.trim();
+  if (!pitch) return;
+
+  const btn = document.getElementById("aiGenerateBtn");
+  btn.disabled = true;
+  btn.textContent = t("aiGenerating");
+  try {
+    const companyName = document.getElementById("cName").value.trim() || "this company";
+    aiDraft = await api.generateAiProfile({ pitch, company_name: companyName });
+    renderAiResult();
+  } catch (err) {
+    showToast(err.message || t("aiFailed"), "error");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = t("aiGenerateBtn");
+  }
+}
+
+function renderAiResult() {
+  const box = document.getElementById("aiResult");
+  box.classList.remove("hidden");
+  const products = aiDraft.suggested_products || [];
+  const productsHtml = products
+    .map((p, i) => `
+      <label class="ai-product-row">
+        <input type="checkbox" class="ai-product-check" data-index="${i}" checked />
+        <span><strong>${escapeHtml(p.title_en)}</strong> — ${escapeHtml(p.description_en)} (${escapeHtml(p.unit_en)})</span>
+      </label>`)
+    .join("");
+
+  box.innerHTML = `
+    <h4>${t("aiAboutDraft")}</h4>
+    <p class="ai-about-preview">${escapeHtml(aiDraft.about_en)}</p>
+    <h4>${t("aiSuggestedProducts")}</h4>
+    ${productsHtml || `<p class="empty-note">${t("noResults")}</p>`}
+    <button type="button" class="btn btn-primary" onclick="applyAiDraft()">${t("aiApplyBtn")}</button>`;
+}
+
+function applyAiDraft() {
+  if (!aiDraft) return;
+
+  document.getElementById("cAboutEn").value = aiDraft.about_en || "";
+  document.getElementById("cAboutUz").value = aiDraft.about_uz || "";
+  if (aiDraft.suggested_category_id) document.getElementById("cCategory").value = aiDraft.suggested_category_id;
+
+  const checkedIndexes = [...document.querySelectorAll(".ai-product-check:checked")].map((el) => Number(el.dataset.index));
+  const accepted = (aiDraft.suggested_products || []).filter((_, i) => checkedIndexes.includes(i));
+  if (accepted.length) {
+    const first = accepted[0];
+    document.getElementById("pTitleEn").value = first.title_en || "";
+    document.getElementById("pTitleUz").value = first.title_uz || "";
+    document.getElementById("pDescEn").value = first.description_en || "";
+    document.getElementById("pDescUz").value = first.description_uz || "";
+    document.getElementById("pUnit").value = first.unit_en || "";
+    document.getElementById("productForm").scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  closeAiPanel();
+  document.querySelector('.tab-btn[data-tab="about"]').click();
+  showToast(t("aiApplied"), "success");
+}
+
 
 /* =====================================================================
    7. ROUTER (hash-based: #/home, #/companies, #/product/3 ...)
    ===================================================================== */
 
-const ROUTES = ["home", "companies", "products", "company", "product", "search", "dashboard", "admin"];
+const ROUTES = ["home", "companies", "products", "company", "product", "search", "dashboard", "admin", "widget"];
 
-function router() {
+async function router() {
   const hash = location.hash || "#/home";
   const parts = hash.replace(/^#\//, "").split("/");
   let view = parts[0] || "home";
@@ -1184,18 +1188,25 @@ function router() {
 
   if (!ROUTES.includes(view)) view = "home";
 
-  // Render the requested view
-  if (view === "home") renderHome();
-  if (view === "companies") renderCompanyDirectory();
-  if (view === "products") {
-    if (param) document.getElementById("productCategoryFilter").value = param;
-    renderProductList();
+  document.body.classList.toggle("widget-mode", view === "widget");
+
+  try {
+    if (view === "home") await renderHome();
+    if (view === "companies") await renderCompanyDirectory();
+    if (view === "products") {
+      if (param) document.getElementById("productCategoryFilter").value = param;
+      await renderProductList();
+    }
+    if (view === "company") await renderCompanyProfile(param);
+    if (view === "product") await renderProductDetail(param);
+    if (view === "search") await renderSearchResults(param);
+    if (view === "dashboard") await renderDashboard();
+    if (view === "admin") await renderAdmin();
+    if (view === "widget") await renderWidget(param);
+  } catch (err) {
+    console.error(err);
+    showToast(t("loadError"), "error");
   }
-  if (view === "company") renderCompanyProfile(param);
-  if (view === "product") renderProductDetail(param);
-  if (view === "search") renderSearchResults(param);
-  if (view === "dashboard") renderDashboard();
-  if (view === "admin") renderAdmin();
 
   // Show only the active view
   document.querySelectorAll(".view").forEach((section) => {
@@ -1211,9 +1222,26 @@ function router() {
   window.scrollTo({ top: 0 });
 }
 
+// Stripped, iframe-friendly profile snippet for embedding on the exporter's own site.
+async function renderWidget(companyId) {
+  const c = await api.getCompanyById(companyId);
+  const box = document.getElementById("widgetCard");
+  if (!c) {
+    box.innerHTML = `<p class="empty-note">${t("noResults")}</p>`;
+    return;
+  }
+  box.innerHTML = `
+    <img class="widget-logo" src="${companyLogo(c)}" alt="" />
+    <div class="widget-body">
+      <h4>${escapeHtml(c.company_name)} ${trustBadgeHtml(c)}</h4>
+      <div class="profile-meta">${starsHtml(c.rating)} <span>\u{1F4CD} ${escapeHtml(c.region)}</span></div>
+      <a class="btn btn-primary btn-sm" href="${location.origin}${location.pathname}#/company/${c.id}" target="_blank" rel="noopener">${t("viewFullProfile")}</a>
+    </div>`;
+}
+
 
 /* =====================================================================
-   8. LANGUAGE / ROLE / EVENTS / INIT
+   8. LANGUAGE / EVENTS / INIT
    ===================================================================== */
 
 function applyStaticTranslations() {
@@ -1226,28 +1254,23 @@ function applyStaticTranslations() {
   });
 }
 
-function setLanguage(lang) {
+async function setLanguage(lang) {
   state.lang = lang;
-  localStorage.setItem("karvon_lang", lang);
+  localStorage.setItem("b2e_lang", lang);
   document.querySelectorAll(".lang-switch button").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.lang === lang);
   });
   applyStaticTranslations();
-  populateFilterSelects(); // re-translate select options
-  router();                // re-render the current view in the new language
-}
-
-function switchRole(role) {
-  state.role = role;
-  localStorage.setItem("karvon_role", role);
-  document.getElementById("roleSelect").value = role;
-  document.getElementById("navAdmin").classList.toggle("hidden", role !== "admin");
-  router(); // re-render (dashboard lock state may change)
+  await populateFilterSelects();
+  renderAuthControls();
+  await router();
 }
 
 // Fill the filter <select> elements, preserving current selections.
-function populateFilterSelects() {
-  const regions = [...new Set(DB.companies.map((c) => c.region))].sort();
+async function populateFilterSelects() {
+  const companies = await api.getCompanies();
+  const regions = [...new Set(companies.map((c) => c.region).filter(Boolean))].sort();
+
   const fill = (select, options, allLabel) => {
     const current = select.value;
     select.innerHTML = `<option value="">${allLabel}</option>` +
@@ -1255,20 +1278,104 @@ function populateFilterSelects() {
     select.value = current;
   };
 
-  fill(document.getElementById("regionFilter"),
-    regions.map((r) => ({ value: r, label: r })), t("allRegions"));
+  fill(document.getElementById("regionFilter"), regions.map((r) => ({ value: r, label: r })), t("allRegions"));
 
-  const categoryOptions = DB.categories.map((c) => ({ value: c.id, label: loc(c, "name") }));
+  const categoryOptions = state.categories.map((c) => ({ value: c.id, label: loc(c, "name") }));
   fill(document.getElementById("companyCategoryFilter"), categoryOptions, t("allCategories"));
   fill(document.getElementById("productCategoryFilter"), categoryOptions, t("allCategories"));
 
   // Dashboard product form category select (no "all" option)
   const pCategory = document.getElementById("pCategory");
-  const currentCat = pCategory.value;
-  pCategory.innerHTML = DB.categories
-    .map((c) => `<option value="${c.id}">${loc(c, "name")}</option>`)
-    .join("");
-  if (currentCat) pCategory.value = currentCat;
+  const currentPCat = pCategory.value;
+  pCategory.innerHTML = state.categories.map((c) => `<option value="${c.id}">${loc(c, "name")}</option>`).join("");
+  if (currentPCat) pCategory.value = currentPCat;
+
+  // Dashboard company form category select (with a blank option)
+  const cCategory = document.getElementById("cCategory");
+  const currentCCat = cCategory.value;
+  cCategory.innerHTML = `<option value="">—</option>` +
+    state.categories.map((c) => `<option value="${c.id}">${loc(c, "name")}</option>`).join("");
+  if (currentCCat) cCategory.value = currentCCat;
+}
+
+async function handleCompanyFormSubmit(e) {
+  e.preventDefault();
+  try {
+    await api.updateCompany(state.companyId, {
+      company_name: document.getElementById("cName").value.trim(),
+      category_id: document.getElementById("cCategory").value ? Number(document.getElementById("cCategory").value) : null,
+      region: document.getElementById("cRegion").value.trim(),
+      about_en: document.getElementById("cAboutEn").value.trim(),
+      about_uz: document.getElementById("cAboutUz").value.trim(),
+      description_en: document.getElementById("cDescEn").value.trim(),
+      description_uz: document.getElementById("cDescUz").value.trim(),
+      revenue_band: document.getElementById("cRevenueBand").value,
+      founded_year: document.getElementById("cFoundedYear").value ? Number(document.getElementById("cFoundedYear").value) : null,
+      employee_count: document.getElementById("cEmployeeCount").value,
+      export_countries: document.getElementById("cExportCountries").value.split(",").map((s) => s.trim()).filter(Boolean),
+      phone: document.getElementById("cPhone").value.trim(),
+      email: document.getElementById("cEmail").value.trim(),
+      website: document.getElementById("cWebsite").value.trim(),
+      address: document.getElementById("cAddress").value.trim(),
+      certificates: readRepeaterRows("certificatesRows"),
+      gallery: readRepeaterRows("galleryRows")
+    });
+    document.getElementById("embedCodeBox").value = embedCodeFor(state.companyId);
+    await populateFilterSelects();
+    showToast(t("companySaved"), "success");
+  } catch (err) {
+    showToast(err.message || t("genericError"), "error");
+  }
+}
+
+async function handleProductFormSubmit(e) {
+  e.preventDefault();
+  const editId = document.getElementById("pEditId").value;
+  const unit = document.getElementById("pUnit").value.trim();
+  const data = {
+    title_en: document.getElementById("pTitleEn").value.trim(),
+    title_uz: document.getElementById("pTitleUz").value.trim(),
+    category_id: Number(document.getElementById("pCategory").value),
+    description_en: document.getElementById("pDescEn").value.trim(),
+    description_uz: document.getElementById("pDescUz").value.trim(),
+    moq: Number(document.getElementById("pMoq").value),
+    unit_en: unit,
+    unit_uz: unit
+  };
+  const tiers = readTierInputs();
+
+  try {
+    if (editId) {
+      await api.updateProduct(editId, data, tiers);
+      showToast(t("productUpdated"), "success");
+    } else {
+      await api.createProduct(data, tiers);
+      showToast(t("productAdded"), "success");
+    }
+    cancelProductEdit();
+    await renderVendorProductTable();
+  } catch (err) {
+    showToast(err.message || t("genericError"), "error");
+  }
+}
+
+async function handleInquiryFormSubmit(e) {
+  e.preventDefault();
+  const productId = Number(document.getElementById("inquiryProductId").value);
+  try {
+    await api.createInquiry({
+      product_id: productId,
+      buyer_name: document.getElementById("buyerName").value.trim(),
+      buyer_email: document.getElementById("buyerEmail").value.trim(),
+      quantity: Number(document.getElementById("buyerQuantity").value),
+      message: document.getElementById("buyerMessage").value.trim()
+    });
+    e.target.reset();
+    closeInquiryModal();
+    showToast(t("inquirySent"), "success");
+  } catch (err) {
+    showToast(err.message || t("genericError"), "error");
+  }
 }
 
 function setupEvents() {
@@ -1276,9 +1383,6 @@ function setupEvents() {
   document.querySelectorAll(".lang-switch button").forEach((btn) => {
     btn.addEventListener("click", () => setLanguage(btn.dataset.lang));
   });
-
-  // Role select
-  document.getElementById("roleSelect").addEventListener("change", (e) => switchRole(e.target.value));
 
   // Mobile nav toggle
   document.getElementById("navToggle").addEventListener("click", () => {
@@ -1298,94 +1402,53 @@ function setupEvents() {
   });
   document.getElementById("productCategoryFilter").addEventListener("change", renderProductList);
 
-  // Company profile form (vendor dashboard)
-  document.getElementById("companyForm").addEventListener("submit", (e) => {
-    e.preventDefault();
-    api.updateCompany(state.vendorCompanyId, {
-      company_name: document.getElementById("cName").value.trim(),
-      description_en: document.getElementById("cDescEn").value.trim(),
-      description_uz: document.getElementById("cDescUz").value.trim(),
-      region: document.getElementById("cRegion").value.trim(),
-      phone: document.getElementById("cPhone").value.trim(),
-      email: document.getElementById("cEmail").value.trim(),
-      website: document.getElementById("cWebsite").value.trim(),
-      address: document.getElementById("cAddress").value.trim()
-    });
-    populateFilterSelects(); // region list may have changed
-    showToast(t("companySaved"), "success");
+  // Auth
+  document.getElementById("loginForm").addEventListener("submit", handleLoginSubmit);
+  document.getElementById("loginModal").addEventListener("click", (e) => {
+    if (e.target.id === "loginModal") closeLoginModal();
   });
 
-  // Product form: create or update depending on the hidden pEditId field
-  document.getElementById("productForm").addEventListener("submit", (e) => {
-    e.preventDefault();
-    const editId = document.getElementById("pEditId").value;
-    const unit = document.getElementById("pUnit").value.trim();
-    const data = {
-      company_id: state.vendorCompanyId,
-      title_en: document.getElementById("pTitleEn").value.trim(),
-      title_uz: document.getElementById("pTitleUz").value.trim(),
-      category_id: Number(document.getElementById("pCategory").value),
-      description_en: document.getElementById("pDescEn").value.trim(),
-      description_uz: document.getElementById("pDescUz").value.trim(),
-      moq: Number(document.getElementById("pMoq").value),
-      unit_en: unit,
-      unit_uz: unit
-    };
-    const tiers = readTierInputs();
+  // Admin: open exporter account
+  document.getElementById("exporterForm").addEventListener("submit", handleExporterFormSubmit);
 
-    if (editId) {
-      api.updateProduct(editId, data, tiers);
-      showToast(t("productUpdated"), "success");
-    } else {
-      api.createProduct(data, tiers);
-      showToast(t("productAdded"), "success");
-    }
-    cancelProductEdit(); // also resets the form
-    renderVendorProductTable();
-  });
+  // Vendor dashboard forms
+  document.getElementById("companyForm").addEventListener("submit", handleCompanyFormSubmit);
+  document.getElementById("productForm").addEventListener("submit", handleProductFormSubmit);
 
   // Inquiry form
-  document.getElementById("inquiryForm").addEventListener("submit", (e) => {
-    e.preventDefault();
-    const productId = Number(document.getElementById("inquiryProductId").value);
-    const product = api.getProductById(productId);
-
-    api.createInquiry({
-      product_id: productId,
-      company_id: product ? product.company_id : null,
-      buyer_name: document.getElementById("buyerName").value.trim(),
-      buyer_email: document.getElementById("buyerEmail").value.trim(),
-      quantity: Number(document.getElementById("buyerQuantity").value),
-      message: document.getElementById("buyerMessage").value.trim()
-    });
-
-    e.target.reset();
-    closeInquiryModal();
-    showToast(t("inquirySent"), "success");
-  });
-
-  // Modal: close on overlay click or Escape
+  document.getElementById("inquiryForm").addEventListener("submit", handleInquiryFormSubmit);
   document.getElementById("inquiryModal").addEventListener("click", (e) => {
     if (e.target.id === "inquiryModal") closeInquiryModal();
   });
+
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") closeInquiryModal();
+    if (e.key === "Escape") {
+      closeInquiryModal();
+      closeLoginModal();
+      closeAiPanel();
+    }
   });
 
-  window.addEventListener("hashchange", router);
+  window.addEventListener("hashchange", () => router());
 }
 
-function init() {
-  loadDB();
-  populateFilterSelects();
+async function init() {
+  state.categories = await api.getCategories();
   setupEvents();
+  setupTabs();
+  await populateFilterSelects();
 
-  // Restore saved language & role
   document.querySelectorAll(".lang-switch button").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.lang === state.lang);
   });
   applyStaticTranslations();
-  switchRole(state.role);
+  renderAuthControls();
+  await router();
 }
 
-document.addEventListener("DOMContentLoaded", init);
+document.addEventListener("DOMContentLoaded", () => {
+  init().catch((err) => {
+    console.error(err);
+    showToast(t("loadError"), "error");
+  });
+});

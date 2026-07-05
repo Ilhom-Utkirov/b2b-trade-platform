@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-  <title>KARVON — B2B Export Marketplace</title>
+  <title>B2E — B2B Export Marketplace</title>
   <meta name="description" content="B2B platform connecting local exporters with international buyers." />
 
   <!-- Favicon (inline, no extra file needed) -->
@@ -32,7 +32,7 @@
           </svg>
         </span>
         <span class="brand-text">
-          KARVON
+          B2E
           <small data-i18n="brandTagline">B2B Export Marketplace</small>
         </span>
       </a>
@@ -41,7 +41,7 @@
         <a href="#/home" data-route="home" data-i18n="navHome">Home</a>
         <a href="#/companies" data-route="companies" data-i18n="navCompanies">Companies</a>
         <a href="#/products" data-route="products" data-i18n="navProducts">Products</a>
-        <a href="#/dashboard" data-route="dashboard" data-i18n="navDashboard" id="navDashboard">Vendor Dashboard</a>
+        <a href="#/dashboard" data-route="dashboard" data-i18n="navDashboard" id="navDashboard" class="hidden">Vendor Dashboard</a>
         <a href="#/admin" data-route="admin" data-i18n="navAdmin" id="navAdmin" class="hidden">Admin</a>
       </nav>
 
@@ -52,16 +52,8 @@
           <button type="button" data-lang="uz" id="langUz">UZ</button>
         </div>
 
-        <!-- Role switcher: simulates login. TODO: Replace with real auth (login form + JWT from Java backend) -->
-        <label class="role-switch">
-          <span data-i18n="viewAs">View as</span>
-          <select id="roleSelect">
-            <option value="guest" data-i18n="roleGuest">Guest</option>
-            <option value="buyer" data-i18n="roleBuyer">Buyer</option>
-            <option value="vendor" data-i18n="roleVendor">Vendor</option>
-            <option value="admin" data-i18n="roleAdmin">Admin</option>
-          </select>
-        </label>
+        <!-- Real auth: guest/buyer toggle (no account needed) or vendor/admin sign-in state -->
+        <div class="auth-controls" id="authControls"></div>
       </div>
 
       <button class="nav-toggle" id="navToggle" aria-label="Menu">
@@ -94,7 +86,7 @@
             </form>
 
             <div class="hero-stats" id="heroStats">
-              <!-- filled by JS from mock data -->
+              <!-- filled by JS from the API -->
             </div>
           </div>
 
@@ -254,46 +246,125 @@
       <div class="container section hidden" id="dashboardLocked">
         <div class="locked-panel">
           <h3 data-i18n="vendorOnlyTitle">This area is for exporters</h3>
-          <p data-i18n="vendorOnlyText">Switch your role to “Vendor” to manage a company profile and products.</p>
-          <button class="btn btn-primary" onclick="switchRole('vendor')" data-i18n="switchToVendor">Switch to Vendor</button>
+          <p data-i18n="vendorOnlyText">Sign in with your exporter account to manage your company profile and products.</p>
+          <button class="btn btn-primary" onclick="openLoginModal()" data-i18n="signIn">Sign in</button>
         </div>
       </div>
 
       <div class="container section" id="dashboardContent">
         <div class="dashboard-grid">
 
-          <!-- Company profile form -->
-          <div class="panel">
-            <h3 data-i18n="companyProfileTitle">Company profile</h3>
+          <!-- Company profile constructor -->
+          <div class="panel panel-wide" id="profileConstructor">
+            <div class="panel-header-row">
+              <h3 data-i18n="companyProfileTitle">Company profile</h3>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="openAiPanel()">
+                ✨ <span data-i18n="aiBuildBtn">Build my page with AI</span>
+              </button>
+            </div>
+
+            <div class="tabs" role="tablist">
+              <button type="button" class="tab-btn active" data-tab="basics" data-i18n="tabBasics">Basics</button>
+              <button type="button" class="tab-btn" data-tab="about" data-i18n="tabAbout">About</button>
+              <button type="button" class="tab-btn" data-tab="trust" data-i18n="tabTrust">Trust &amp; revenue</button>
+              <button type="button" class="tab-btn" data-tab="contacts" data-i18n="tabContacts">Contacts</button>
+              <button type="button" class="tab-btn" data-tab="media" data-i18n="tabMedia">Certificates &amp; gallery</button>
+            </div>
+
             <form id="companyForm">
-              <label><span data-i18n="fCompanyName">Company name</span>
-                <input type="text" id="cName" required />
-              </label>
-              <label><span data-i18n="fDescription">Description (English)</span>
-                <textarea id="cDescEn" rows="3" required></textarea>
-              </label>
-              <label><span data-i18n="fDescriptionUz">Description (Uzbek)</span>
-                <textarea id="cDescUz" rows="3"></textarea>
-              </label>
-              <div class="form-row">
-                <label><span data-i18n="fRegion">Region</span>
-                  <input type="text" id="cRegion" required />
+              <fieldset class="tab-pane" data-tab-pane="basics">
+                <label><span data-i18n="fCompanyName">Company name</span>
+                  <input type="text" id="cName" required />
                 </label>
-                <label><span data-i18n="fPhone">Phone</span>
-                  <input type="tel" id="cPhone" placeholder="+998 ..." />
+                <div class="form-row">
+                  <label><span data-i18n="fCategory">Category</span>
+                    <select id="cCategory"></select>
+                  </label>
+                  <label><span data-i18n="fRegion">Region</span>
+                    <input type="text" id="cRegion" required />
+                  </label>
+                </div>
+              </fieldset>
+
+              <fieldset class="tab-pane hidden" data-tab-pane="about">
+                <label><span data-i18n="fAboutEn">About us (English)</span>
+                  <textarea id="cAboutEn" rows="4" data-i18n-placeholder="aboutPlaceholder"></textarea>
                 </label>
-              </div>
-              <div class="form-row">
-                <label><span data-i18n="fEmail">Email</span>
-                  <input type="email" id="cEmail" />
+                <label><span data-i18n="fAboutUz">About us (Uzbek)</span>
+                  <textarea id="cAboutUz" rows="4"></textarea>
                 </label>
-                <label><span data-i18n="fWebsite">Website</span>
-                  <input type="text" id="cWebsite" placeholder="https://" />
+                <label><span data-i18n="fDescription">Short description (English)</span>
+                  <textarea id="cDescEn" rows="2" required></textarea>
                 </label>
-              </div>
-              <label><span data-i18n="fAddress">Address</span>
-                <input type="text" id="cAddress" />
-              </label>
+                <label><span data-i18n="fDescriptionUz">Short description (Uzbek)</span>
+                  <textarea id="cDescUz" rows="2"></textarea>
+                </label>
+              </fieldset>
+
+              <fieldset class="tab-pane hidden" data-tab-pane="trust">
+                <div class="form-row">
+                  <label><span data-i18n="fRevenueBand">Annual revenue</span>
+                    <select id="cRevenueBand">
+                      <option value="">—</option>
+                      <option value="<100k">&lt; $100K</option>
+                      <option value="100k-1m">$100K – $1M</option>
+                      <option value="1m-5m">$1M – $5M</option>
+                      <option value="5m+">$5M+</option>
+                    </select>
+                  </label>
+                  <label><span data-i18n="fFoundedYear">Founded year</span>
+                    <input type="number" id="cFoundedYear" min="1900" max="2100" />
+                  </label>
+                </div>
+                <div class="form-row">
+                  <label><span data-i18n="fEmployeeCount">Employees</span>
+                    <select id="cEmployeeCount">
+                      <option value="">—</option>
+                      <option value="1-10">1–10</option>
+                      <option value="11-50">11–50</option>
+                      <option value="51-200">51–200</option>
+                      <option value="200+">200+</option>
+                    </select>
+                  </label>
+                  <label><span data-i18n="fExportCountries">Export countries</span>
+                    <input type="text" id="cExportCountries" data-i18n-placeholder="exportCountriesPlaceholder" placeholder="Germany, Poland, ..." />
+                  </label>
+                </div>
+                <p class="field-hint" data-i18n="revenueHint">Self-reported by the exporter — shown to buyers as a trust signal.</p>
+              </fieldset>
+
+              <fieldset class="tab-pane hidden" data-tab-pane="contacts">
+                <div class="form-row">
+                  <label><span data-i18n="fPhone">Phone</span>
+                    <input type="tel" id="cPhone" placeholder="+998 ..." />
+                  </label>
+                  <label><span data-i18n="fEmail">Email</span>
+                    <input type="email" id="cEmail" />
+                  </label>
+                </div>
+                <div class="form-row">
+                  <label><span data-i18n="fWebsite">Website</span>
+                    <input type="text" id="cWebsite" placeholder="https://" />
+                  </label>
+                  <label><span data-i18n="fAddress">Address</span>
+                    <input type="text" id="cAddress" />
+                  </label>
+                </div>
+              </fieldset>
+
+              <fieldset class="tab-pane hidden" data-tab-pane="media">
+                <div class="repeater">
+                  <h4 data-i18n="certificates">Certificates &amp; documents</h4>
+                  <div class="repeater-rows" id="certificatesRows"></div>
+                  <button type="button" class="btn btn-ghost btn-sm" onclick="addRepeaterRow('certificatesRows')">+ <span data-i18n="addItem">Add item</span></button>
+                </div>
+                <div class="repeater">
+                  <h4 data-i18n="gallery">Company gallery</h4>
+                  <div class="repeater-rows" id="galleryRows"></div>
+                  <button type="button" class="btn btn-ghost btn-sm" onclick="addRepeaterRow('galleryRows')">+ <span data-i18n="addItem">Add item</span></button>
+                </div>
+              </fieldset>
+
               <button type="submit" class="btn btn-primary" data-i18n="saveCompany">Save company</button>
             </form>
           </div>
@@ -351,6 +422,14 @@
           </div>
         </div>
 
+        <!-- Embeddable trust badge -->
+        <div class="panel panel-wide">
+          <h3 data-i18n="embedTitle">Embed your trust badge</h3>
+          <p class="field-hint" data-i18n="embedHint">Paste this on your own website to show your B2E trust badge.</p>
+          <textarea id="embedCodeBox" rows="2" readonly></textarea>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="copyEmbedCode()" data-i18n="copyEmbedBtn">Copy embed code</button>
+        </div>
+
         <!-- Product list table -->
         <div class="panel panel-wide">
           <h3 data-i18n="myProductsTitle">My products</h3>
@@ -392,23 +471,72 @@
       </div>
     </section>
 
-    <!-- ================= VIEW: ADMIN (placeholder) ================= -->
+    <!-- ================= VIEW: ADMIN ================= -->
     <section class="view hidden" data-view="admin">
       <div class="page-head">
         <div class="container">
           <h1 data-i18n="adminTitle">Admin panel</h1>
-          <p data-i18n="adminSub">Placeholder — moderation tools arrive with the backend.</p>
+          <p data-i18n="adminSub">Open exporter accounts and monitor marketplace activity.</p>
         </div>
       </div>
       <div class="container section">
-        <div class="admin-stats" id="adminStats"></div>
-        <div class="locked-panel">
-          <h3 data-i18n="adminComingTitle">Coming soon</h3>
-          <p data-i18n="adminComingText">Company moderation, product approval and user management will be powered by the Java backend.</p>
+        <div class="locked-panel hidden" id="adminLocked">
+          <h3 data-i18n="adminOnlyTitle">This area is for admins</h3>
+          <p data-i18n="adminOnlyText">Sign in with an admin account to manage exporters.</p>
+          <button class="btn btn-primary" onclick="openLoginModal()" data-i18n="signIn">Sign in</button>
+        </div>
+
+        <div id="adminContent">
+          <div class="admin-stats" id="adminStats"></div>
+
+          <div class="panel panel-wide">
+            <h3 data-i18n="openExporterTitle">Open an exporter account</h3>
+            <p data-i18n="openExporterText">Create a login for a new exporter. They'll use it to sign in and build their own page.</p>
+            <form id="exporterForm">
+              <div class="form-row">
+                <label><span data-i18n="fCompanyName">Company name</span>
+                  <input type="text" id="exCompanyName" required />
+                </label>
+                <label><span data-i18n="fEmail">Contact email</span>
+                  <input type="email" id="exEmail" required />
+                </label>
+              </div>
+              <label><span data-i18n="fPhone">Contact phone</span>
+                <input type="tel" id="exPhone" placeholder="+998 ..." />
+              </label>
+              <button type="submit" class="btn btn-primary" data-i18n="createExporterBtn">Create exporter account</button>
+            </form>
+            <div class="credentials-box hidden" id="exporterCredentials"></div>
+          </div>
         </div>
       </div>
     </section>
+
+    <!-- ================= VIEW: EMBEDDABLE WIDGET (rendered by JS) ================= -->
+    <section class="view hidden" data-view="widget">
+      <div class="widget-card" id="widgetCard"></div>
+    </section>
   </main>
+
+  <!-- ================= LOGIN MODAL ================= -->
+  <div class="modal-overlay hidden" id="loginModal">
+    <div class="modal" role="dialog" aria-modal="true">
+      <button class="modal-close" onclick="closeLoginModal()" aria-label="Close">×</button>
+      <h2 data-i18n="loginTitle">Vendor / Admin sign in</h2>
+      <p class="modal-product" data-i18n="loginHint">Exporter accounts are created by the B2E admin team.</p>
+
+      <form id="loginForm">
+        <label><span data-i18n="fEmail">Email</span>
+          <input type="email" id="loginEmail" required />
+        </label>
+        <label><span data-i18n="fPassword">Password</span>
+          <input type="password" id="loginPassword" required />
+        </label>
+        <p class="form-error hidden" id="loginError"></p>
+        <button type="submit" class="btn btn-primary btn-block" data-i18n="signIn">Sign in</button>
+      </form>
+    </div>
+  </div>
 
   <!-- ================= INQUIRY MODAL ================= -->
   <div class="modal-overlay hidden" id="inquiryModal">
@@ -436,6 +564,22 @@
     </div>
   </div>
 
+  <!-- ================= AI PROFILE-BUILDER WIDGET ================= -->
+  <div class="ai-panel hidden" id="aiPanel">
+    <div class="ai-panel-inner">
+      <button class="modal-close" onclick="closeAiPanel()" aria-label="Close">×</button>
+      <h3>✨ <span data-i18n="aiBuildTitle">Build my page with AI</span></h3>
+      <p class="field-hint" data-i18n="aiBuildHint">
+        Write 2-3 sentences about your business. The AI drafts an "About us" text and a few
+        product ideas — you review and edit everything before saving.
+      </p>
+      <textarea id="aiPitch" rows="4" data-i18n-placeholder="aiPitchPlaceholder"
+                placeholder="e.g. We are a family-run raisin and dried fruit exporter in Samarkand, working with 40 farms..."></textarea>
+      <button type="button" class="btn btn-primary" id="aiGenerateBtn" onclick="runAiGenerate()" data-i18n="aiGenerateBtn">Generate draft</button>
+      <div class="ai-result hidden" id="aiResult"></div>
+    </div>
+  </div>
+
   <!-- Toast notifications -->
   <div class="toast" id="toast"></div>
 
@@ -443,13 +587,13 @@
   <footer class="site-footer">
     <div class="container footer-inner">
       <div>
-        <p class="footer-brand">KARVON</p>
-        <p data-i18n="footerText">Frontend MVP — mock data only. Connect the Java backend to go live.</p>
+        <p class="footer-brand">B2E</p>
+        <p data-i18n="footerText">B2B export marketplace for Uzbek exporters selling into Europe.</p>
       </div>
-      <button class="btn btn-ghost btn-sm" onclick="resetDemoData()" data-i18n="resetDemo">Reset demo data</button>
     </div>
   </footer>
 
+  <script src="config.js"></script>
   <script src="script.js"></script>
 </body>
 </html>
